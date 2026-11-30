@@ -1,11 +1,14 @@
+from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import AnonymousUser
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from users.models import User
 
 from .consumers import NotificationConsumer
+from .models import Notification
+from .services import send_in_app_notification
 
 
 @override_settings(
@@ -67,3 +70,41 @@ class NotificationConsumerTests(SimpleTestCase):
             },
         )
         await communicator.disconnect()
+
+        @override_settings(
+    CHANNEL_LAYERS={
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+    }
+)
+class NotificationServiceTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="member@example.com",
+            password="secure-test-password",
+        )
+
+    def test_send_in_app_notification_creates_and_sends_notification(self):
+        channel_layer = get_channel_layer()
+        channel_name = async_to_sync(channel_layer.new_channel)()
+
+        async_to_sync(channel_layer.group_add)(
+            f"notifications_{self.user.pk}",
+            channel_name,
+        )
+
+        notification = send_in_app_notification(
+            user=self.user,
+            event=Notification.Event.PRODUCT_ADDED,
+            title="Nouveau produit",
+            message="Du riz vient d’être ajouté.",
+        )
+
+        event = async_to_sync(channel_layer.receive)(channel_name)
+
+        self.assertEqual(notification.user, self.user)
+        self.assertEqual(notification.event, Notification.Event.PRODUCT_ADDED)
+        self.assertEqual(notification.channel, Notification.Channel.IN_APP)
+        self.assertIsNotNone(notification.sent_at)
+        self.assertEqual(event["type"], "notification.message")
+        self.assertEqual(event["title"], "Nouveau produit")
+        self.assertEqual(event["message"], "Du riz vient d’être ajouté.")
