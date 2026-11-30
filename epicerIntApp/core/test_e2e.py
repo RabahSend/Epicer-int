@@ -249,3 +249,45 @@ class EndToEndTests(StaticLiveServerTestCase):
 		self.assertEqual(order.payment.status, Payment.Status.SUCCEEDED)
 		self.assertEqual(order.payment.external_id, "tx-1")
 		self.assertEqual(product.stock, 3)
+
+	def test_fake_sumup_failed_keeps_order_pending_and_stock(self):
+		category = Category.objects.create(name="Féculents")
+		product = Product.objects.create(name="Pâtes", category=category, price="1.50", stock=4)
+		member = User.objects.create_user(
+			email="membre@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		distribution = Distribution.objects.create(
+			starts_at=timezone.now(),
+			location="TSP",
+			is_active=True,
+		)
+		order = Order.objects.create(user=member, distribution=distribution)
+		OrderItem.objects.create(
+			order=order,
+			product=product,
+			quantity=1,
+			unit_price=product.price,
+		)
+		product.stock = 3
+		product.save(update_fields=["stock"])
+
+		self.goto("login")
+		self.page.locator("#id_username").fill(member.email)
+		self.page.locator("#id_password").fill("secure-test-password")
+		self.page.get_by_role("button", name="Se connecter").click()
+		self.expect(self.page.get_by_role("button", name="Déconnexion")).to_be_visible()
+
+		self.goto("orders")
+		with self.fake_sumup(order, "FAILED"):
+			self.page.get_by_role("button", name="Payer").click()
+			self.expect(self.page.get_by_text("Le paiement a échoué. La commande reste en attente.")).to_be_visible()
+
+		self.expect(self.page.locator("article p").filter(has_text="En attente de paiement ·")).to_be_visible()
+		order.refresh_from_db()
+		product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PENDING)
+		self.assertEqual(order.payment.status, Payment.Status.FAILED)
+		self.assertEqual(order.payment.external_id, "checkout-1")
+		self.assertEqual(product.stock, 3)
