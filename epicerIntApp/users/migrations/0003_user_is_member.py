@@ -6,13 +6,17 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('users', '0002_alter_user_managers'),
+        ("users", "0002_alter_user_managers"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='user',
-            name='is_member',
-            field=models.BooleanField(default=False, help_text="À activer après validation de la cotisation de l'utilisateur.", verbose_name='cotisation active'),
+            model_name="user",
+            name="is_member",
+            field=models.BooleanField(
+                default=False,
+                help_text="À activer après validation de la cotisation de l'utilisateur.",
+                verbose_name="cotisation active",
+            ),
         ),
     ]

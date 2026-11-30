@@ -7,56 +7,67 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('catalog', '0001_initial'),
+        ("catalog", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='product',
-            options={'ordering': ['category', 'name']},
+            name="product",
+            options={"ordering": ["category", "name"]},
         ),
         migrations.AddField(
-            model_name='product',
-            name='category',
-            field=models.CharField(choices=[('starches', 'Féculents'), ('fresh', 'Fruits et légumes'), ('canned', 'Conserves'), ('sweet', 'Produits sucrés')], default='starches', max_length=20),
+            model_name="product",
+            name="category",
+            field=models.CharField(
+                choices=[
+                    ("starches", "Féculents"),
+                    ("fresh", "Fruits et légumes"),
+                    ("canned", "Conserves"),
+                    ("sweet", "Produits sucrés"),
+                ],
+                default="starches",
+                max_length=20,
+            ),
             preserve_default=False,
         ),
         migrations.AddField(
-            model_name='product',
-            name='created_at',
-            field=models.DateTimeField(auto_now_add=True, default=django.utils.timezone.now),
+            model_name="product",
+            name="created_at",
+            field=models.DateTimeField(
+                auto_now_add=True, default=django.utils.timezone.now
+            ),
             preserve_default=False,
         ),
         migrations.AddField(
-            model_name='product',
-            name='description',
+            model_name="product",
+            name="description",
             field=models.TextField(blank=True),
         ),
         migrations.AddField(
-            model_name='product',
-            name='is_active',
+            model_name="product",
+            name="is_active",
             field=models.BooleanField(default=True),
         ),
         migrations.AddField(
-            model_name='product',
-            name='name',
-            field=models.CharField(default='', max_length=200),
+            model_name="product",
+            name="name",
+            field=models.CharField(default="", max_length=200),
             preserve_default=False,
         ),
         migrations.AddField(
-            model_name='product',
-            name='price',
+            model_name="product",
+            name="price",
             field=models.DecimalField(decimal_places=2, default=0, max_digits=8),
             preserve_default=False,
         ),
         migrations.AddField(
-            model_name='product',
-            name='stock',
+            model_name="product",
+            name="stock",
             field=models.PositiveIntegerField(default=0),
         ),
         migrations.AddField(
-            model_name='product',
-            name='updated_at',
+            model_name="product",
+            name="updated_at",
             field=models.DateTimeField(auto_now=True),
         ),
     ]
