@@ -1,3 +1,4 @@
+from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import AnonymousUser
 from django.test import SimpleTestCase, override_settings
@@ -35,3 +36,34 @@ class NotificationConsumerTests(SimpleTestCase):
         connected, _ = await communicator.connect()
 
         self.assertFalse(connected)
+
+    async def test_connected_user_receives_notification(self):
+        communicator = WebsocketCommunicator(
+            NotificationConsumer.as_asgi(),
+            "/ws/notifications/",
+        )
+        communicator.scope["user"] = User(id=1, email="member@example.com")
+
+        connected, _ = await communicator.connect()
+        self.assertTrue(connected)
+
+        channel_layer = get_channel_layer()
+        await channel_layer.group_send(
+            "notifications_1",
+            {
+                "type": "notification.message",
+                "title": "Commande prête",
+                "message": "Votre commande peut être récupérée.",
+            },
+        )
+
+        response = await communicator.receive_json_from()
+
+        self.assertEqual(
+            response,
+            {
+                "title": "Commande prête",
+                "message": "Votre commande peut être récupérée.",
+            },
+        )
+        await communicator.disconnect()

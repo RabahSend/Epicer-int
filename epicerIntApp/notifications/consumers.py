@@ -23,3 +23,11 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
                 self.group_name,
                 self.channel_name,
             )
+
+    async def notification_message(self, event):
+        await self.send_json(
+            {
+                "title": event["title"],
+                "message": event["message"],
+            }
+        )
