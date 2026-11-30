@@ -1,4 +1,6 @@
 import os
+from contextlib import contextmanager
+from unittest.mock import patch
 
 # Playwright fait tourner une boucle asyncio. Django bloque alors l'ORM synchrone.
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
@@ -9,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from catalog.models import Category, Product
-from orders.models import Distribution, Order
+from orders.models import Distribution, Order, OrderItem, Payment
 from users.models import User
 
 
@@ -38,6 +40,37 @@ class EndToEndTests(StaticLiveServerTestCase):
 
 	def goto(self, viewname, *args):
 		self.page.goto(self.live_server_url + reverse(viewname, args=args))
+
+	@contextmanager
+	def fake_sumup(self, order, status, transaction_id=""):
+		return_url = self.live_server_url + reverse("order_payment_return", args=[order.pk])
+
+		def send_the_browser_back(route):
+			if "/payer/" not in route.request.url:
+				route.continue_()
+				return
+			response = route.fetch(max_redirects=0)
+			headers = dict(response.headers)
+			headers["location"] = return_url
+			route.fulfill(status=302, headers=headers)
+
+		self.page.route("**/*", send_the_browser_back)
+		checkout = {
+			"id": "checkout-1",
+			"status": "PENDING",
+			"hosted_checkout_url": "https://checkout.sumup.com/pay/checkout-1",
+			"transaction_id": "",
+		}
+		result = {
+			"id": "checkout-1",
+			"status": status,
+			"transaction_id": transaction_id,
+		}
+		with (
+			patch("orders.views.create_checkout", return_value=checkout),
+			patch("orders.views.retrieve_checkout", return_value=result),
+		):
+			yield
 
 	def test_visitor_browses_home_and_catalog_without_cart(self):
 		category = Category.objects.create(name="Féculents")
@@ -174,3 +207,45 @@ class EndToEndTests(StaticLiveServerTestCase):
 		self.page.locator("table").get_by_role("link", name="Commandes").click()
 		self.expect(self.page.get_by_text("membre@example.com")).to_be_visible()
 		self.expect(self.page.get_by_text("En attente de paiement")).to_be_visible()
+
+	def test_fake_sumup_paid_marks_order_paid(self):
+		category = Category.objects.create(name="Féculents")
+		product = Product.objects.create(name="Pâtes", category=category, price="1.50", stock=4)
+		member = User.objects.create_user(
+			email="membre@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		distribution = Distribution.objects.create(
+			starts_at=timezone.now(),
+			location="TSP",
+			is_active=True,
+		)
+		order = Order.objects.create(user=member, distribution=distribution)
+		OrderItem.objects.create(
+			order=order,
+			product=product,
+			quantity=1,
+			unit_price=product.price,
+		)
+		product.stock = 3
+		product.save(update_fields=["stock"])
+
+		self.goto("login")
+		self.page.locator("#id_username").fill(member.email)
+		self.page.locator("#id_password").fill("secure-test-password")
+		self.page.get_by_role("button", name="Se connecter").click()
+		self.expect(self.page.get_by_role("button", name="Déconnexion")).to_be_visible()
+
+		self.goto("orders")
+		with self.fake_sumup(order, "PAID", transaction_id="tx-1"):
+			self.page.get_by_role("button", name="Payer").click()
+			self.expect(self.page.get_by_text("Votre commande est payée.")).to_be_visible()
+
+		self.expect(self.page.locator("article p").filter(has_text="Payée ·")).to_be_visible()
+		order.refresh_from_db()
+		product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PAID)
+		self.assertEqual(order.payment.status, Payment.Status.SUCCEEDED)
+		self.assertEqual(order.payment.external_id, "tx-1")
+		self.assertEqual(product.stock, 3)
