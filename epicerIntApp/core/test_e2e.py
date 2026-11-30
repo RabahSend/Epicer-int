@@ -291,3 +291,45 @@ class EndToEndTests(StaticLiveServerTestCase):
 		self.assertEqual(order.payment.status, Payment.Status.FAILED)
 		self.assertEqual(order.payment.external_id, "checkout-1")
 		self.assertEqual(product.stock, 3)
+
+	def test_member_confirms_cancellation_of_a_pending_order(self):
+		category = Category.objects.create(name="Féculents")
+		product = Product.objects.create(name="Pâtes", category=category, price="1.50", stock=4)
+		member = User.objects.create_user(
+			email="membre@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		distribution = Distribution.objects.create(
+			starts_at=timezone.now(),
+			location="TSP",
+			is_active=True,
+		)
+		order = Order.objects.create(user=member, distribution=distribution)
+		OrderItem.objects.create(
+			order=order,
+			product=product,
+			quantity=1,
+			unit_price=product.price,
+		)
+		product.stock = 3
+		product.save(update_fields=["stock"])
+
+		self.goto("login")
+		self.page.locator("#id_username").fill(member.email)
+		self.page.locator("#id_password").fill("secure-test-password")
+		self.page.get_by_role("button", name="Se connecter").click()
+		self.expect(self.page.get_by_role("button", name="Déconnexion")).to_be_visible()
+
+		self.goto("orders")
+		self.page.get_by_role("button", name="Annuler la commande").click()
+		dialog = self.page.get_by_role("dialog")
+		self.expect(dialog.get_by_text("Êtes-vous sûr de vouloir annuler cette commande ?")).to_be_visible()
+		dialog.get_by_role("button", name="Oui").click()
+
+		self.expect(self.page.get_by_text("Votre commande a été annulée.")).to_be_visible()
+		self.expect(self.page.locator("article p").filter(has_text="Annulée ·")).to_be_visible()
+		order.refresh_from_db()
+		product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.CANCELLED)
+		self.assertEqual(product.stock, 4)
