@@ -1,5 +1,5 @@
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from catalog.models import Category, Product
 from orders.models import Distribution
@@ -35,3 +35,10 @@ class SeedDemoTests(TestCase):
 		call_command("seed_demo")
 
 		self.assertEqual(Product.objects.filter(name="Riz").count(), 2)
+
+
+class HealthTests(SimpleTestCase):
+	def test_health_returns_ok(self):
+		response = self.client.get("/health/")
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.content, b"ok")

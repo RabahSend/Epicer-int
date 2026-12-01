@@ -27,7 +27,7 @@ os.environ.setdefault("PGSERVICEFILE", str(CONFIG_DIR / ".pg_service.conf"))
 SECRET_KEY = 'django-insecure-br&s!l2f94d^mpx7o+@vg+st*f_oc83ls357h*_2f8umo&31k2'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -40,7 +40,7 @@ CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
         "DJANGO_CSRF_TRUSTED_ORIGINS",
-        "http://localhost:8000,http://127.0.0.1:8000",
+        "http://localhost:8080,http://127.0.0.1:8080",
     ).split(",")
     if origin.strip()
 ]
