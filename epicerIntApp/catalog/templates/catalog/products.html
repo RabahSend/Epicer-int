@@ -6,14 +6,6 @@
     Bonjour{% if user.is_authenticated and user.first_name %} {{ user.first_name }}{% endif %} !
   </p>
 
-  {% comment %}
-  <section class="hero">
-    <p class="hero__eyebrow">Les produits</p>
-    <h1>Disponibilités des produits</h1>
-    <p>Consultez les stocks proposés lors des distributions Épicer'INT.</p>
-  </section>
-  {% endcomment %}
-
   <section aria-label="Catalogue des produits">
     {% for category in categories %}
       <section class="category-section" aria-labelledby="category-{{ category.pk }}">

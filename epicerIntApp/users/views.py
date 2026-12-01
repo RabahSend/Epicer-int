@@ -9,22 +9,26 @@ from .forms import ProfileForm, SignupForm
 
 
 class SignupPage(CreateView):
-	template_name = "users/signup_form.html"
-	form_class = SignupForm
-	success_url = reverse_lazy("profile")
+    template_name = "users/signup_form.html"
+    form_class = SignupForm
+    success_url = reverse_lazy("profile")
 
-	def form_valid(self, form):
-		response = super().form_valid(form)
-		login(self.request, self.object, backend="django.contrib.auth.backends.ModelBackend")
-		messages.info(
-			self.request,
-			"Votre compte est créé. La cotisation doit être validée par l'association avant de commander.",
-		)
-		return response
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        login(
+            self.request,
+            self.object,
+            backend="django.contrib.auth.backends.ModelBackend",
+        )
+        messages.info(
+            self.request,
+            "Votre compte est créé. La cotisation doit être validée par l'association avant de commander.",
+        )
+        return response
 
 
 class SigninPage(LoginView):
-	template_name = "users/login_form.html"
+    template_name = "users/login_form.html"
 
 
 class ProfilePage(LoginRequiredMixin, UpdateView):

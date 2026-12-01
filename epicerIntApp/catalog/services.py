@@ -6,7 +6,6 @@ from django.db import transaction
 
 from .models import Category, Product
 
-
 PRODUCT_FIELDS = {"name", "category", "price", "description", "stock", "is_active"}
 
 
@@ -17,7 +16,9 @@ def import_products_from_json(content):
         raise ValidationError(f"Le fichier JSON est invalide : {error.msg}.") from error
 
     if not isinstance(records, list) or not records:
-        raise ValidationError("Le fichier JSON doit contenir une liste non vide de produits.")
+        raise ValidationError(
+            "Le fichier JSON doit contenir une liste non vide de produits."
+        )
 
     created = 0
     updated = 0
@@ -25,16 +26,22 @@ def import_products_from_json(content):
     with transaction.atomic():
         for index, record in enumerate(records, start=1):
             if not isinstance(record, dict):
-                raise ValidationError(f"Produit n° {index} : chaque élément doit être un objet JSON.")
+                raise ValidationError(
+                    f"Produit n° {index} : chaque élément doit être un objet JSON."
+                )
 
             missing_fields = PRODUCT_FIELDS - record.keys()
             unknown_fields = record.keys() - PRODUCT_FIELDS
             if missing_fields:
                 names = ", ".join(sorted(missing_fields))
-                raise ValidationError(f"Produit n° {index} : champs obligatoires manquants : {names}.")
+                raise ValidationError(
+                    f"Produit n° {index} : champs obligatoires manquants : {names}."
+                )
             if unknown_fields:
                 names = ", ".join(sorted(unknown_fields))
-                raise ValidationError(f"Produit n° {index} : champs inconnus : {names}.")
+                raise ValidationError(
+                    f"Produit n° {index} : champs inconnus : {names}."
+                )
 
             name = record["name"]
             category_name = record["category"]
@@ -44,23 +51,41 @@ def import_products_from_json(content):
             is_active = record["is_active"]
 
             if not isinstance(name, str) or not name.strip():
-                raise ValidationError(f"Produit n° {index} : « name » doit être une chaîne non vide.")
+                raise ValidationError(
+                    f"Produit n° {index} : « name » doit être une chaîne non vide."
+                )
             if not isinstance(category_name, str) or not category_name.strip():
-                raise ValidationError(f"Produit n° {index} : « category » doit être une chaîne non vide.")
+                raise ValidationError(
+                    f"Produit n° {index} : « category » doit être une chaîne non vide."
+                )
             if not isinstance(description, str) or not description.strip():
-                raise ValidationError(f"Produit n° {index} : « description » doit être une chaîne non vide.")
-            if isinstance(price_value, bool) or not isinstance(price_value, (str, int, float)):
-                raise ValidationError(f"Produit n° {index} : « price » doit être un nombre.")
+                raise ValidationError(
+                    f"Produit n° {index} : « description » doit être une chaîne non vide."
+                )
+            if isinstance(price_value, bool) or not isinstance(
+                price_value, (str, int, float)
+            ):
+                raise ValidationError(
+                    f"Produit n° {index} : « price » doit être un nombre."
+                )
             try:
                 price = Decimal(str(price_value))
             except InvalidOperation as error:
-                raise ValidationError(f"Produit n° {index} : « price » n’est pas un nombre valide.") from error
+                raise ValidationError(
+                    f"Produit n° {index} : « price » n’est pas un nombre valide."
+                ) from error
             if not price.is_finite():
-                raise ValidationError(f"Produit n° {index} : « price » doit être un nombre fini.")
+                raise ValidationError(
+                    f"Produit n° {index} : « price » doit être un nombre fini."
+                )
             if isinstance(stock, bool) or not isinstance(stock, int) or stock < 0:
-                raise ValidationError(f"Produit n° {index} : « stock » doit être un entier positif ou nul.")
+                raise ValidationError(
+                    f"Produit n° {index} : « stock » doit être un entier positif ou nul."
+                )
             if not isinstance(is_active, bool):
-                raise ValidationError(f"Produit n° {index} : « is_active » doit être un booléen.")
+                raise ValidationError(
+                    f"Produit n° {index} : « is_active » doit être un booléen."
+                )
 
             category_name = category_name.strip()
             category = Category.objects.filter(name=category_name).first()

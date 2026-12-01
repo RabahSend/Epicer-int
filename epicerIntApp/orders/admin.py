@@ -1,6 +1,5 @@
 from django.contrib import admin, messages
 from django.shortcuts import render
-
 from orders.models import Distribution, Order, OrderItem, Payment
 from orders.services import (
     collect_order_payment,
@@ -31,10 +30,13 @@ class PaymentAdmin(admin.ModelAdmin):
     list_display = ("order", "amount", "status", "paid_at")
     list_filter = ("status",)
 
+
 @admin.action(description="Encaisser le paiement")
 def collect_payment(modeladmin, request, queryset):
     if queryset.count() != 1:
-        messages.error(request, "Sélectionne une seule commande pour encaisser son paiement.")
+        messages.error(
+            request, "Sélectionne une seule commande pour encaisser son paiement."
+        )
         return None
     order = queryset.get()
     if request.POST.get("apply"):
@@ -43,7 +45,9 @@ def collect_payment(modeladmin, request, queryset):
         if collect_order_payment(order, provider=provider, external_id=external_id):
             messages.success(request, f"La commande n°{order.pk} est payée.")
         else:
-            messages.error(request, f"La commande n°{order.pk} ne peut pas être encaissée.")
+            messages.error(
+                request, f"La commande n°{order.pk} ne peut pas être encaissée."
+            )
         return None
     return render(
         request,
@@ -86,9 +90,14 @@ def fail_payment(modeladmin, request, queryset):
 def mark_as_ready(modeladmin, request, queryset):
     for order in queryset:
         if mark_order_as_ready(order):
-            messages.success(request, f"La commande n°{order.pk} est prête à récupérer.")
+            messages.success(
+                request, f"La commande n°{order.pk} est prête à récupérer."
+            )
         else:
-            messages.error(request, f"La commande n°{order.pk} ne peut pas être marquée comme prête.")
+            messages.error(
+                request,
+                f"La commande n°{order.pk} ne peut pas être marquée comme prête.",
+            )
 
 
 @admin.action(description="Marquer comme récupérée")
@@ -97,11 +106,22 @@ def mark_as_picked_up(modeladmin, request, queryset):
         if mark_order_as_picked_up(order):
             messages.success(request, f"La commande n°{order.pk} est récupérée.")
         else:
-            messages.error(request, f"La commande n°{order.pk} ne peut pas être récupérée.")
+            messages.error(
+                request, f"La commande n°{order.pk} ne peut pas être récupérée."
+            )
+
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ("id", "user", "distribution", "products", "status", "created_at", "picked_up_at")
+    list_display = (
+        "id",
+        "user",
+        "distribution",
+        "products",
+        "status",
+        "created_at",
+        "picked_up_at",
+    )
     list_filter = ("status",)
     actions = [collect_payment, fail_payment, mark_as_ready, mark_as_picked_up]
     inlines = [OrderItemInline, PaymentInline]
@@ -112,6 +132,5 @@ class OrderAdmin(admin.ModelAdmin):
     @admin.display(description="Produits")
     def products(self, order):
         return ", ".join(
-            f"{item.product.name} x {item.quantity}"
-            for item in order.items.all()
+            f"{item.product.name} x {item.quantity}" for item in order.items.all()
         )
