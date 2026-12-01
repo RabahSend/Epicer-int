@@ -3,3 +3,4 @@ __pycache__/
 .env
 venv/
 epicerIntApp/media/
+epicerIntApp/staticfiles/
