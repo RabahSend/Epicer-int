@@ -34,6 +34,7 @@ else:
 PY
 
 python manage.py migrate --noinput
+python manage.py collectstatic --noinput
 
 if [ -n "${DJANGO_SUPERUSER_EMAIL:-}" ] || [ -n "${DJANGO_SUPERUSER_PASSWORD:-}" ]; then
     if [ -z "${DJANGO_SUPERUSER_EMAIL:-}" ] || [ -z "${DJANGO_SUPERUSER_PASSWORD:-}" ]; then
