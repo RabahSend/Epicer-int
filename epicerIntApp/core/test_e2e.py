@@ -67,9 +67,15 @@ class EndToEndTests(StaticLiveServerTestCase):
 			"transaction_id": transaction_id,
 		}
 		with (
+			patch("orders.views.sumup_is_configured", return_value=True),
 			patch("orders.views.create_checkout", return_value=checkout),
 			patch("orders.views.retrieve_checkout", return_value=result),
 		):
+			yield
+
+	@contextmanager
+	def local_payment(self):
+		with patch("orders.views.sumup_is_configured", return_value=False):
 			yield
 
 	def test_visitor_browses_home_and_catalog_without_cart(self):
@@ -290,6 +296,94 @@ class EndToEndTests(StaticLiveServerTestCase):
 		self.assertEqual(order.status, Order.Status.PENDING)
 		self.assertEqual(order.payment.status, Payment.Status.FAILED)
 		self.assertEqual(order.payment.external_id, "checkout-1")
+		self.assertEqual(product.stock, 3)
+
+	def test_local_payment_confirmed_marks_order_paid(self):
+		category = Category.objects.create(name="Féculents")
+		product = Product.objects.create(name="Pâtes", category=category, price="1.50", stock=4)
+		member = User.objects.create_user(
+			email="membre@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		distribution = Distribution.objects.create(
+			starts_at=timezone.now(),
+			location="TSP",
+			is_active=True,
+		)
+		order = Order.objects.create(user=member, distribution=distribution)
+		OrderItem.objects.create(
+			order=order,
+			product=product,
+			quantity=2,
+			unit_price=product.price,
+		)
+		product.stock = 2
+		product.save(update_fields=["stock"])
+
+		self.goto("login")
+		self.page.locator("#id_username").fill(member.email)
+		self.page.locator("#id_password").fill("secure-test-password")
+		self.page.get_by_role("button", name="Se connecter").click()
+		self.expect(self.page.get_by_role("button", name="Déconnexion")).to_be_visible()
+
+		self.goto("orders")
+		with self.local_payment():
+			self.page.get_by_role("button", name="Payer").click()
+			self.expect(self.page.get_by_role("heading", name=f"Paiement de la commande n°{order.pk}")).to_be_visible()
+			self.expect(self.page.get_by_text("Total : 3.00 €")).to_be_visible()
+			self.page.get_by_role("button", name="Confirmer le paiement").click()
+			self.expect(self.page.get_by_text("Votre commande est payée.")).to_be_visible()
+
+		self.expect(self.page.locator("article p").filter(has_text="Payée ·")).to_be_visible()
+		order.refresh_from_db()
+		product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PAID)
+		self.assertEqual(order.payment.status, Payment.Status.SUCCEEDED)
+		self.assertEqual(order.payment.amount, product.price * 2)
+		self.assertEqual(product.stock, 2)
+
+	def test_local_payment_refused_keeps_order_pending_and_stock(self):
+		category = Category.objects.create(name="Féculents")
+		product = Product.objects.create(name="Pâtes", category=category, price="1.50", stock=4)
+		member = User.objects.create_user(
+			email="membre@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		distribution = Distribution.objects.create(
+			starts_at=timezone.now(),
+			location="TSP",
+			is_active=True,
+		)
+		order = Order.objects.create(user=member, distribution=distribution)
+		OrderItem.objects.create(
+			order=order,
+			product=product,
+			quantity=1,
+			unit_price=product.price,
+		)
+		product.stock = 3
+		product.save(update_fields=["stock"])
+
+		self.goto("login")
+		self.page.locator("#id_username").fill(member.email)
+		self.page.locator("#id_password").fill("secure-test-password")
+		self.page.get_by_role("button", name="Se connecter").click()
+		self.expect(self.page.get_by_role("button", name="Déconnexion")).to_be_visible()
+
+		self.goto("orders")
+		with self.local_payment():
+			self.page.get_by_role("button", name="Payer").click()
+			self.expect(self.page.get_by_role("heading", name=f"Paiement de la commande n°{order.pk}")).to_be_visible()
+			self.page.get_by_role("button", name="Refuser le paiement").click()
+			self.expect(self.page.get_by_text("Le paiement a échoué. La commande reste en attente.")).to_be_visible()
+
+		self.expect(self.page.locator("article p").filter(has_text="En attente de paiement ·")).to_be_visible()
+		order.refresh_from_db()
+		product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PENDING)
+		self.assertEqual(order.payment.status, Payment.Status.FAILED)
 		self.assertEqual(product.stock, 3)
 
 	def test_member_confirms_cancellation_of_a_pending_order(self):

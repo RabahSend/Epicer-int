@@ -136,6 +136,13 @@
     text-decoration: none;
     cursor: pointer;
   }
+  .button--secondary {
+    background: transparent;
+    color: var(--vert);
+    border: 1px solid var(--vert);
+  }
+  .payment-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .payment-actions form { margin: 0; }
   .availability--in-stock { color: var(--vert); }
   .category-section { margin-top: 2rem; }
   .category-section > h2 { margin-bottom: 0.5rem; }

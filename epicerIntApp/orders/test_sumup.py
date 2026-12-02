@@ -10,7 +10,14 @@ from django.urls import reverse
 from django.utils import timezone
 from catalog.models import Category, Product
 from orders.models import Distribution, Order, OrderItem, Payment
-from orders.sumup import SumUpError, SumUpNotConfigured, create_checkout, retrieve_checkout, sumup_config
+from orders.sumup import (
+	SumUpError,
+	SumUpNotConfigured,
+	create_checkout,
+	retrieve_checkout,
+	sumup_config,
+	sumup_is_configured,
+)
 from users.models import User
 
 
@@ -22,6 +29,7 @@ class SumUpConfigTests(SimpleTestCase):
 		SUMUP_API_BASE_URL="https://api.sumup.com/",
 	)
 	def test_reads_credentials_from_settings(self):
+		self.assertTrue(sumup_is_configured())
 		config = sumup_config()
 
 		self.assertEqual(config["api_key"], "test-key")
@@ -31,11 +39,13 @@ class SumUpConfigTests(SimpleTestCase):
 
 	@override_settings(SUMUP_API_KEY="", SUMUP_MERCHANT_CODE="MCODE")
 	def test_missing_api_key_is_refused(self):
+		self.assertFalse(sumup_is_configured())
 		with self.assertRaises(SumUpNotConfigured):
 			sumup_config()
 
 	@override_settings(SUMUP_API_KEY="test-key", SUMUP_MERCHANT_CODE="")
 	def test_missing_merchant_code_is_refused(self):
+		self.assertFalse(sumup_is_configured())
 		with self.assertRaises(SumUpNotConfigured):
 			sumup_config()
 
@@ -164,6 +174,7 @@ class SumUpClientTests(SimpleTestCase):
 		urlopen.assert_not_called()
 
 
+@override_settings(**SUMUP_SETTINGS)
 class PayOrderTests(TestCase):
 	def setUp(self):
 		category = Category.objects.create(name="Féculents")
@@ -358,6 +369,220 @@ class PayOrderTests(TestCase):
 		self.assertRedirects(response, reverse("orders"))
 		self.assertNotIn("sumup_checkouts", self.client.session)
 		self.assertContains(response, "Impossible de lancer le paiement. Réessayez.")
+
+
+@override_settings(SUMUP_API_KEY="", SUMUP_MERCHANT_CODE="")
+class LocalPaymentTests(TestCase):
+	def setUp(self):
+		category = Category.objects.create(name="Féculents")
+		self.product = Product.objects.create(
+			name="Pâtes", category=category, price="1.50", stock=3
+		)
+		self.member = User.objects.create_user(
+			email="member@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		self.distribution = Distribution.objects.create(
+			starts_at=timezone.now(),
+			location="C206",
+		)
+		self.client.force_login(self.member)
+
+	def make_order(self, status, user=None, quantity=2):
+		order = Order.objects.create(
+			user=user or self.member,
+			distribution=self.distribution,
+			status=status,
+		)
+		OrderItem.objects.create(
+			order=order,
+			product=self.product,
+			quantity=quantity,
+			unit_price="1.50",
+		)
+		return order
+
+	def test_missing_keys_open_the_local_payment_page(self):
+		order = self.make_order(Order.Status.PENDING)
+
+		with patch("orders.views.create_checkout") as create:
+			response = self.client.post(reverse("pay_order", args=[order.pk]), follow=True)
+
+		create.assert_not_called()
+		self.assertRedirects(response, reverse("order_local_payment", args=[order.pk]))
+		self.assertContains(response, "Paiement de la commande")
+		self.assertContains(response, "Total : 3.00 €")
+		order.refresh_from_db()
+		self.product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PENDING)
+		self.assertEqual(self.product.stock, 3)
+		self.assertFalse(Payment.objects.filter(order=order).exists())
+
+	def test_one_missing_key_opens_the_local_payment_page(self):
+		order = self.make_order(Order.Status.PENDING)
+		for settings in (
+			{"SUMUP_API_KEY": "test-key", "SUMUP_MERCHANT_CODE": ""},
+			{"SUMUP_API_KEY": "", "SUMUP_MERCHANT_CODE": "MCODE"},
+		):
+			with self.subTest(settings=settings):
+				with override_settings(**settings):
+					with patch("orders.views.create_checkout") as create:
+						response = self.client.post(reverse("pay_order", args=[order.pk]))
+				create.assert_not_called()
+				self.assertRedirects(response, reverse("order_local_payment", args=[order.pk]))
+
+	def test_confirmed_payment_marks_the_order_paid(self):
+		order = self.make_order(Order.Status.PENDING)
+
+		response = self.client.post(
+			reverse("order_local_payment", args=[order.pk]),
+			{"decision": "pay"},
+			follow=True,
+		)
+
+		order.refresh_from_db()
+		self.product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PAID)
+		self.assertEqual(order.payment.amount, Decimal("3.00"))
+		self.assertEqual(order.payment.status, Payment.Status.SUCCEEDED)
+		self.assertEqual(order.payment.provider, "Local")
+		self.assertEqual(self.product.stock, 3)
+		self.assertContains(response, "Votre commande est payée.")
+		self.assertContains(response, "Payée")
+
+	def test_refused_payment_stays_pending_and_keeps_stock(self):
+		order = self.make_order(Order.Status.PENDING)
+
+		response = self.client.post(
+			reverse("order_local_payment", args=[order.pk]),
+			{"decision": "refuse"},
+			follow=True,
+		)
+
+		order.refresh_from_db()
+		self.product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PENDING)
+		self.assertEqual(order.payment.amount, Decimal("3.00"))
+		self.assertEqual(order.payment.status, Payment.Status.FAILED)
+		self.assertEqual(order.payment.provider, "Local")
+		self.assertIsNone(order.payment.paid_at)
+		self.assertEqual(self.product.stock, 3)
+		self.assertContains(response, "Le paiement a échoué. La commande reste en attente.")
+		self.assertContains(response, reverse("pay_order", args=[order.pk]))
+
+	def test_failed_payment_can_be_confirmed_later(self):
+		order = self.make_order(Order.Status.PENDING)
+		Payment.objects.create(
+			order=order,
+			amount=Decimal("1.00"),
+			status=Payment.Status.FAILED,
+			provider="Local",
+		)
+
+		self.client.post(
+			reverse("order_local_payment", args=[order.pk]),
+			{"decision": "pay"},
+		)
+
+		order.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PAID)
+		self.assertEqual(order.payment.amount, Decimal("3.00"))
+		self.assertEqual(order.payment.status, Payment.Status.SUCCEEDED)
+		self.assertIsNotNone(order.payment.paid_at)
+
+	def test_other_statuses_are_refused(self):
+		for status in (
+			Order.Status.PAID,
+			Order.Status.READY,
+			Order.Status.PICKED_UP,
+			Order.Status.CANCELLED,
+		):
+			with self.subTest(status=status):
+				order = self.make_order(status)
+				for method, data in (("get", {}), ("post", {"decision": "pay"}), ("post", {"decision": "refuse"})):
+					response = getattr(self.client, method)(
+						reverse("order_local_payment", args=[order.pk]),
+						data,
+						follow=True,
+					)
+					order.refresh_from_db()
+					self.product.refresh_from_db()
+					self.assertEqual(order.status, status)
+					self.assertEqual(self.product.stock, 3)
+					self.assertFalse(Payment.objects.filter(order=order).exists())
+					self.assertContains(response, "Cette commande ne peut plus être payée.")
+
+	def test_succeeded_or_refunded_payment_is_refused(self):
+		for payment_status in (Payment.Status.SUCCEEDED, Payment.Status.REFUNDED):
+			with self.subTest(payment_status=payment_status):
+				order = self.make_order(Order.Status.PENDING)
+				Payment.objects.create(
+					order=order,
+					amount=Decimal("3.00"),
+					status=payment_status,
+				)
+				response = self.client.post(
+					reverse("order_local_payment", args=[order.pk]),
+					{"decision": "pay"},
+					follow=True,
+				)
+				order.refresh_from_db()
+				self.product.refresh_from_db()
+				self.assertEqual(order.status, Order.Status.PENDING)
+				self.assertEqual(order.payment.status, payment_status)
+				self.assertEqual(self.product.stock, 3)
+				self.assertContains(response, "Cette commande ne peut plus être payée.")
+
+	def test_another_members_order_is_refused(self):
+		order = self.make_order(Order.Status.PENDING)
+		other = User.objects.create_user(
+			email="other@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		self.client.force_login(other)
+
+		for method, data in (("get", {}), ("post", {"decision": "pay"})):
+			response = getattr(self.client, method)(
+				reverse("order_local_payment", args=[order.pk]),
+				data,
+			)
+			self.assertEqual(response.status_code, 404)
+
+		order.refresh_from_db()
+		self.product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PENDING)
+		self.assertEqual(self.product.stock, 3)
+		self.assertFalse(Payment.objects.filter(order=order).exists())
+
+	def test_visitor_is_sent_to_login(self):
+		order = self.make_order(Order.Status.PENDING)
+		url = reverse("order_local_payment", args=[order.pk])
+		self.client.logout()
+
+		response = self.client.get(url)
+
+		self.assertRedirects(response, f"{reverse('login')}?next={url}")
+		order.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PENDING)
+
+	@override_settings(**SUMUP_SETTINGS)
+	def test_local_payment_is_refused_when_sumup_is_configured(self):
+		order = self.make_order(Order.Status.PENDING)
+
+		response = self.client.post(
+			reverse("order_local_payment", args=[order.pk]),
+			{"decision": "pay"},
+			follow=True,
+		)
+
+		order.refresh_from_db()
+		self.product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PENDING)
+		self.assertEqual(self.product.stock, 3)
+		self.assertFalse(Payment.objects.filter(order=order).exists())
+		self.assertContains(response, "Le paiement se fait en ligne.")
 
 
 class PaymentReturnTests(TestCase):

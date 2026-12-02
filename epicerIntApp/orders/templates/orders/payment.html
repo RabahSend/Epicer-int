@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Paiement — Épicer'INT{% endblock %}
+
+{% block content %}
+  <h1>Paiement de la commande n°{{ order.pk }}</h1>
+  <ul>
+    {% for item in order.items.all %}
+      <li>{{ item.product.name }} x {{ item.quantity }} - {{ item.unit_price }} €</li>
+    {% endfor %}
+  </ul>
+  <p>Total : {{ total }} €</p>
+  <div class="payment-actions">
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" name="decision" value="pay">Confirmer le paiement</button>
+    </form>
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" class="button--secondary" name="decision" value="refuse">Refuser le paiement</button>
+    </form>
+  </div>
+  <p><a href="{% url 'orders' %}">Retour aux commandes</a></p>
+{% endblock %}
