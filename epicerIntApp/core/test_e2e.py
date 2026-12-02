@@ -386,6 +386,102 @@ class EndToEndTests(StaticLiveServerTestCase):
 		self.assertEqual(order.payment.status, Payment.Status.FAILED)
 		self.assertEqual(product.stock, 3)
 
+	def test_admin_refunds_a_picked_up_order_and_restocks(self):
+		category = Category.objects.create(name="Féculents")
+		product = Product.objects.create(name="Pâtes", category=category, price="1.50", stock=3)
+		other = Product.objects.create(name="Riz", category=category, price="2.00", stock=4)
+		member = User.objects.create_user(
+			email="membre@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		admin = User.objects.create_superuser(
+			email="admin@example.com",
+			password="secure-test-password",
+		)
+		distribution = Distribution.objects.create(starts_at=timezone.now(), location="TSP")
+		order = Order.objects.create(
+			user=member,
+			distribution=distribution,
+			status=Order.Status.PICKED_UP,
+		)
+		OrderItem.objects.create(order=order, product=product, quantity=2, unit_price=product.price)
+		OrderItem.objects.create(order=order, product=other, quantity=1, unit_price=other.price)
+		Payment.objects.create(
+			order=order,
+			amount="5.00",
+			status=Payment.Status.SUCCEEDED,
+			provider="Lydia",
+			external_id="tx-1",
+		)
+
+		self.goto("login")
+		self.page.locator("#id_username").fill(admin.email)
+		self.page.locator("#id_password").fill("secure-test-password")
+		self.page.get_by_role("button", name="Se connecter").click()
+		self.expect(self.page.get_by_role("button", name="Déconnexion")).to_be_visible()
+
+		self.goto("admin:orders_order_changelist")
+		self.page.locator('input[name="_selected_action"]').check()
+		self.page.locator('select[name="action"]').select_option("refund_payment")
+		self.page.get_by_role("button", name="Run").first.click()
+		self.page.get_by_role("button", name="Rembourser", exact=True).click()
+		self.expect(self.page.get_by_text(f"Le paiement de la commande n°{order.pk} est remboursé.")).to_be_visible()
+
+		order.refresh_from_db()
+		product.refresh_from_db()
+		other.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.CANCELLED)
+		self.assertEqual(order.payment.status, Payment.Status.REFUNDED)
+		self.assertEqual(order.payment.external_id, "tx-1")
+		self.assertEqual(product.stock, 5)
+		self.assertEqual(other.stock, 5)
+
+		self.goto("products")
+		self.expect(self.page.get_by_text("Disponible · 5 en stock").first).to_be_visible()
+
+	def test_admin_cannot_refund_a_failed_payment(self):
+		category = Category.objects.create(name="Féculents")
+		product = Product.objects.create(name="Pâtes", category=category, price="1.50", stock=3)
+		member = User.objects.create_user(
+			email="membre@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		admin = User.objects.create_superuser(
+			email="admin@example.com",
+			password="secure-test-password",
+		)
+		distribution = Distribution.objects.create(starts_at=timezone.now(), location="TSP")
+		order = Order.objects.create(user=member, distribution=distribution, status=Order.Status.PAID)
+		OrderItem.objects.create(order=order, product=product, quantity=2, unit_price=product.price)
+		Payment.objects.create(
+			order=order,
+			amount="3.00",
+			status=Payment.Status.FAILED,
+			provider="Lydia",
+			external_id="tx-ko",
+		)
+
+		self.goto("login")
+		self.page.locator("#id_username").fill(admin.email)
+		self.page.locator("#id_password").fill("secure-test-password")
+		self.page.get_by_role("button", name="Se connecter").click()
+		self.expect(self.page.get_by_role("button", name="Déconnexion")).to_be_visible()
+
+		self.goto("admin:orders_order_changelist")
+		self.page.locator('input[name="_selected_action"]').check()
+		self.page.locator('select[name="action"]').select_option("refund_payment")
+		self.page.get_by_role("button", name="Run").first.click()
+		self.page.get_by_role("button", name="Rembourser", exact=True).click()
+		self.expect(self.page.get_by_text("ne peut pas être remboursé.")).to_be_visible()
+
+		order.refresh_from_db()
+		product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PAID)
+		self.assertEqual(order.payment.status, Payment.Status.FAILED)
+		self.assertEqual(product.stock, 3)
+
 	def test_member_confirms_cancellation_of_a_pending_order(self):
 		category = Category.objects.create(name="Féculents")
 		product = Product.objects.create(name="Pâtes", category=category, price="1.50", stock=4)

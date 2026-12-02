@@ -140,6 +140,42 @@ def cancel_order(order):
 	return True
 
 
+def refund_order_payment(order):
+	refundable_statuses = (
+		Order.Status.PAID,
+		Order.Status.READY,
+		Order.Status.PICKED_UP,
+	)
+	with transaction.atomic():
+		current = (
+			Order.objects.select_for_update()
+			.filter(pk=order.pk, status__in=refundable_statuses)
+			.first()
+		)
+		if current is None:
+			return False
+
+		payment = (
+			Payment.objects.select_for_update()
+			.filter(order=current, status=Payment.Status.SUCCEEDED)
+			.first()
+		)
+		if payment is None:
+			return False
+
+		for item in current.items.order_by("product_id"):
+			product = Product.objects.select_for_update().get(pk=item.product_id)
+			product.stock += item.quantity
+			product.save(update_fields=["stock"])
+
+		payment.status = Payment.Status.REFUNDED
+		payment.save(update_fields=["status"])
+		current.status = Order.Status.CANCELLED
+		current.save(update_fields=["status", "updated_at"])
+		order.status = current.status
+	return True
+
+
 def fail_order_payment(order, provider="", external_id=""):
 	if order.status != Order.Status.PENDING:
 		return False
