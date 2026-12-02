@@ -38,6 +38,20 @@ Pour arrêter les services :
 docker compose down
 ```
 
+## Tests
+
+Les tests tournent dans Docker. Les paquets restent dans les conteneurs.
+
+```bash
+docker compose run --rm --entrypoint python web manage.py test --exclude-tag=e2e
+```
+
+Les tests end to end ouvrent Chromium dans un conteneur à part. Le premier lancement construit l'image.
+
+```bash
+docker compose --profile e2e run --rm --build e2e
+```
+
 ## Règles d'accès
 
 - Les visiteurs peuvent consulter les produits actifs et leur disponibilité.
