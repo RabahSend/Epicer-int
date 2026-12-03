@@ -1,0 +1,23 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page introuvable - Épicer'INT</title>
+  <link rel="stylesheet" href="{% static 'core/css/layout.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="{% url 'home' %}">Épicer'INT</a>
+    </div>
+  </header>
+  <main class="site-main">
+    <p>Erreur 404</p>
+    <h1>Cette page est introuvable</h1>
+    <p>L’adresse demandée n’existe pas ou a été déplacée.</p>
+    <a class="button-link" href="{% url 'home' %}">Retour à l’accueil</a>
+  </main>
+</body>
+</html>
