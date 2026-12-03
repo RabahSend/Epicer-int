@@ -19,7 +19,14 @@ from orders.services import (
 	fail_order_payment,
 	open_distribution,
 )
-from orders.sumup import PROVIDER, SumUpError, SumUpNotConfigured, create_checkout, retrieve_checkout
+from orders.sumup import (
+	PROVIDER,
+	SumUpError,
+	SumUpNotConfigured,
+	create_checkout,
+	retrieve_checkout,
+	sumup_is_configured,
+)
 from orders.models import Distribution, Order
 from catalog.models import Product
 
@@ -127,6 +134,16 @@ def place_order(request):
 	return redirect("orders")
 
 
+LOCAL_PROVIDER = "Local"
+
+
+def _order_total(order):
+	return sum(
+		(item.unit_price * item.quantity for item in order.items.all()),
+		Decimal("0"),
+	)
+
+
 @login_required
 @require_POST
 def pay_order(request, order_id):
@@ -135,10 +152,10 @@ def pay_order(request, order_id):
 		messages.error(request, "Cette commande ne peut plus être payée.")
 		return redirect("orders")
 
-	amount = sum(
-		(item.unit_price * item.quantity for item in order.items.all()),
-		Decimal("0"),
-	)
+	if not sumup_is_configured():
+		return redirect("order_local_payment", order_id=order.pk)
+
+	amount = _order_total(order)
 	return_url = request.build_absolute_uri(reverse("order_payment_return", args=[order.pk]))
 	try:
 		checkout = create_checkout(
@@ -163,6 +180,37 @@ def pay_order(request, order_id):
 	checkouts[str(order.pk)] = checkout["id"]
 	request.session["sumup_checkouts"] = checkouts
 	return redirect(payment_url)
+
+
+@login_required
+def local_payment(request, order_id):
+	order = get_object_or_404(Order, pk=order_id, user=request.user)
+	if sumup_is_configured():
+		messages.error(request, "Le paiement se fait en ligne.")
+		return redirect("orders")
+	if not can_start_order_payment(order):
+		messages.error(request, "Cette commande ne peut plus être payée.")
+		return redirect("orders")
+
+	decision = request.POST.get("decision")
+	if request.method == "POST" and decision == "pay":
+		if collect_order_payment(order, provider=LOCAL_PROVIDER):
+			messages.success(request, "Votre commande est payée.")
+		else:
+			messages.error(request, "Cette commande ne peut plus être payée.")
+		return redirect("orders")
+	if request.method == "POST" and decision == "refuse":
+		if fail_order_payment(order, provider=LOCAL_PROVIDER):
+			messages.error(request, "Le paiement a échoué. La commande reste en attente.")
+		else:
+			messages.error(request, "Cette commande ne peut plus être payée.")
+		return redirect("orders")
+
+	return render(
+		request,
+		"orders/payment.html",
+		{"order": order, "total": _order_total(order)},
+	)
 
 
 def _sumup_checkout_id(request, order):
