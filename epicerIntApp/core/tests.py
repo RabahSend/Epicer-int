@@ -1,5 +1,6 @@
 from django.core.management import call_command
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.views.defaults import server_error
 
 from catalog.models import Category, Product
 from orders.models import Distribution
@@ -52,3 +53,11 @@ class ErrorPageTests(TestCase):
 		self.assertEqual(response.status_code, 404)
 		self.assertContains(response, "Cette page est introuvable", status_code=404)
 		self.assertContains(response, 'href="/"', status_code=404)
+
+	def test_server_error_page_links_back_to_home(self):
+		request = RequestFactory().get("/")
+		response = server_error(request)
+
+		self.assertEqual(response.status_code, 500)
+		self.assertContains(response, "Une erreur est survenue", status_code=500)
+		self.assertContains(response, 'href="/"', status_code=500)
