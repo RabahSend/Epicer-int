@@ -95,7 +95,45 @@ class ProductAvailabilityTests(TestCase):
 		self.assertContains(response, "Riz")
 		self.assertContains(response, "4 en stock")
 		self.assertContains(response, reverse("signup"))
+		self.assertContains(response, "Adhérer et créer un compte")
 		self.assertContains(response, "core/images/no-photo.png")
+
+	def test_staff_sees_products_without_product_actions(self):
+		category = Category.objects.create(name="Féculents")
+		product = Product.objects.create(
+			name="Riz", category=category, price="2.50", stock=4
+		)
+
+		for is_member in (False, True):
+			with self.subTest(is_member=is_member):
+				staff = User.objects.create_user(
+					email=f"staff-{is_member}@example.com",
+					password="secure-test-password",
+					is_staff=True,
+					is_member=is_member,
+				)
+				self.client.force_login(staff)
+
+				response = self.client.get(reverse("products"))
+
+				self.assertContains(response, product.name)
+				self.assertContains(response, "core/images/no-photo.png")
+				self.assertNotContains(response, "Cotiser pour commander")
+				self.assertNotContains(response, "Ajouter au panier")
+
+	def test_member_can_still_add_products_to_cart(self):
+		category = Category.objects.create(name="Féculents")
+		Product.objects.create(name="Riz", category=category, price="2.50", stock=4)
+		member = User.objects.create_user(
+			email="member@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		self.client.force_login(member)
+
+		response = self.client.get(reverse("products"))
+
+		self.assertContains(response, "Ajouter au panier")
 
 	def test_products_are_grouped_under_their_category(self):
 		pasta_category = Category.objects.create(name="Féculents")
