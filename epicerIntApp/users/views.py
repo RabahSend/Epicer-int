@@ -26,6 +26,11 @@ class SignupPage(CreateView):
 class SigninPage(LoginView):
 	template_name = "users/login_form.html"
 
+	def get_default_redirect_url(self):
+		if self.request.user.is_member:
+			return reverse_lazy("products")
+		return super().get_default_redirect_url()
+
 
 class ProfilePage(LoginRequiredMixin, UpdateView):
     template_name = "users/profile.html"
