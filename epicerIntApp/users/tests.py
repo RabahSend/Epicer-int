@@ -48,6 +48,44 @@ class SignupTests(TestCase):
 		self.assertRedirects(response, f"{reverse('login')}?next={reverse('profile')}")
 
 
+class LoginRedirectTests(TestCase):
+	def setUp(self):
+		self.password = "secure-test-password"
+		self.member = User.objects.create_user(
+			email="member@example.com",
+			password=self.password,
+			is_member=True,
+		)
+		self.non_member = User.objects.create_user(
+			email="visitor@example.com",
+			password=self.password,
+		)
+
+	def test_member_login_redirects_to_products(self):
+		response = self.client.post(
+			reverse("login"),
+			{"username": self.member.email, "password": self.password},
+		)
+
+		self.assertRedirects(
+			response,
+			reverse("products"),
+			fetch_redirect_response=False,
+		)
+
+	def test_non_member_login_keeps_home_redirect(self):
+		response = self.client.post(
+			reverse("login"),
+			{"username": self.non_member.email, "password": self.password},
+		)
+
+		self.assertRedirects(
+			response,
+			reverse("home"),
+			fetch_redirect_response=False,
+		)
+
+
 class ProfileTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
