@@ -1,5 +1,5 @@
 from django.core.management import call_command
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from catalog.models import Category, Product
 from orders.models import Distribution
@@ -42,3 +42,13 @@ class HealthTests(SimpleTestCase):
 		response = self.client.get("/health/")
 		self.assertEqual(response.status_code, 200)
 		self.assertEqual(response.content, b"ok")
+
+
+class ErrorPageTests(TestCase):
+	@override_settings(DEBUG=False)
+	def test_not_found_page_links_back_to_home(self):
+		response = self.client.get("/page-introuvable/")
+
+		self.assertEqual(response.status_code, 404)
+		self.assertContains(response, "Cette page est introuvable", status_code=404)
+		self.assertContains(response, 'href="/"', status_code=404)
