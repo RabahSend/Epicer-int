@@ -29,6 +29,11 @@ urlpatterns = [
 		name="distribution_close",
 	),
 	path(
+		"distributions/<int:distribution_id>/rappel/",
+		views.distribution_remind,
+		name="distribution_remind",
+	),
+	path(
 		"distributions/<int:distribution_id>/commandes/",
 		views.distribution_orders_page,
 		name="distribution_orders",

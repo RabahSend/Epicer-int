@@ -20,8 +20,8 @@
         {% for distribution in distributions %}
           <tr>
             <td>{{ distribution.starts_at|date:"d/m/Y H:i" }}</td>
-            <td>{% if distribution.ends_at %}{{ distribution.ends_at|date:"d/m/Y H:i" }}{% else %}—{% endif %}</td>
-            <td>{{ distribution.location|default:"—" }}</td>
+            <td>{% if distribution.ends_at %}{{ distribution.ends_at|date:"d/m/Y H:i" }}{% else %}-{% endif %}</td>
+            <td>{{ distribution.location|default:"-" }}</td>
             <td>{% if distribution.is_active %}Ouverte{% else %}Fermée{% endif %}</td>
             <td>
               <a href="{% url 'distribution_orders' distribution.pk %}">Commandes</a>
@@ -37,6 +37,10 @@
                   <button type="submit">Ouvrir</button>
                 </form>
               {% endif %}
+              <form method="post" action="{% url 'distribution_remind' distribution.pk %}">
+                {% csrf_token %}
+                <button type="submit">Envoyer le rappel</button>
+              </form>
             </td>
           </tr>
         {% endfor %}
