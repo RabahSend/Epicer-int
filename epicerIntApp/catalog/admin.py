@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 
 from catalog.models import Category, Product
 from catalog.services import import_products_from_json
+from notifications.services import notify_product_updated
 
 
 @admin.register(Category)
@@ -24,6 +25,11 @@ class ProductAdmin(admin.ModelAdmin):
     list_filter = ("category", "is_active")
     search_fields = ("name",)
     autocomplete_fields = ("category",)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change and obj.is_active and form.changed_data:
+            notify_product_updated(obj)
 
     def changelist_view(self, request, extra_context=None):
         extra_context = {
