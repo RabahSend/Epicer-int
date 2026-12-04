@@ -49,24 +49,26 @@
                     <p class="availability">Indisponible</p>
                   {% endif %}
                 </div>
-                <div class="product-item__action">
-                  {% if user.is_authenticated and user.is_member %}
-                    {% if product.stock > 0 %}
-                      <form action="{% url 'add_to_cart' product.pk %}" method="post">
-                        {% csrf_token %}
-                        <label for="quantity-{{ product.pk }}">Quantité</label>
-                        <input id="quantity-{{ product.pk }}" name="quantity" type="number" min="1" max="{{ product.stock }}" value="1" required>
-                        <button type="submit">Ajouter au panier</button>
-                      </form>
+                {% if not user.is_staff %}
+                  <div class="product-item__action">
+                    {% if user.is_authenticated and user.is_member %}
+                      {% if product.stock > 0 %}
+                        <form action="{% url 'add_to_cart' product.pk %}" method="post">
+                          {% csrf_token %}
+                          <label for="quantity-{{ product.pk }}">Quantité</label>
+                          <input id="quantity-{{ product.pk }}" name="quantity" type="number" min="1" max="{{ product.stock }}" value="1" required>
+                          <button type="submit">Ajouter au panier</button>
+                        </form>
+                      {% else %}
+                        <p>Indisponible pour le moment</p>
+                      {% endif %}
+                    {% elif user.is_authenticated %}
+                      <a class="button-link" href="{% url 'profile' %}">Cotiser pour commander</a>
                     {% else %}
-                      <p>Indisponible pour le moment</p>
+                      <a class="button-link" href="{% url 'signup' %}">Adhérer et créer un compte</a>
                     {% endif %}
-                  {% elif user.is_authenticated %}
-                    <a class="button-link" href="{% url 'profile' %}">Cotiser pour commander</a>
-                  {% else %}
-                    <a class="button-link" href="{% url 'signup' %}">Adhérer et créer un compte</a>
-                  {% endif %}
-                </div>
+                  </div>
+                {% endif %}
               </article>
             {% endif %}
           {% endfor %}
