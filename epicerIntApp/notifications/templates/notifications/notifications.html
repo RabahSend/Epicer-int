@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications | Épicer'INT{% endblock %}
+
+{% block content %}
+  <h1>Notifications</h1>
+
+  {% if notifications %}
+    {% for notification in notifications %}
+      <article>
+        <h2>{{ notification.title }}</h2>
+        <p>{{ notification.message|linebreaksbr }}</p>
+        <small>{{ notification.created_at|date:"d/m/Y H:i" }}</small>
+      </article>
+    {% endfor %}
+  {% else %}
+    <p>Aucune notification pour le moment.</p>
+  {% endif %}
+{% endblock %}
