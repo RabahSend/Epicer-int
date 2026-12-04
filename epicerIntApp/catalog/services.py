@@ -4,6 +4,8 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from notifications.services import notify_product_updated
+
 from .models import Category, Product
 
 
@@ -21,6 +23,7 @@ def import_products_from_json(content):
 
     created = 0
     updated = 0
+    pending_notifications = []
 
     with transaction.atomic():
         for index, record in enumerate(records, start=1):
@@ -83,6 +86,8 @@ def import_products_from_json(content):
                 )
 
             product = matches.first() or Product(category=category)
+            is_update = product.pk is not None
+            previous_values = _product_notification_values(product) if is_update else None
             product.name = name
             product.category = category
             product.price = price
@@ -96,11 +101,29 @@ def import_products_from_json(content):
                     f"Produit n° {index} : {'; '.join(error.messages)}"
                 ) from error
 
-            is_update = product.pk is not None
             product.save()
             if is_update:
                 updated += 1
+                if (
+                    product.is_active
+                    and _product_notification_values(product) != previous_values
+                ):
+                    pending_notifications.append(product.pk)
             else:
                 created += 1
 
+    for product_id in pending_notifications:
+        notify_product_updated(Product.objects.get(pk=product_id))
+
     return {"created": created, "updated": updated}
+
+
+def _product_notification_values(product):
+    return (
+        product.name,
+        product.category_id,
+        product.description,
+        product.price,
+        product.stock,
+        product.is_active,
+    )
