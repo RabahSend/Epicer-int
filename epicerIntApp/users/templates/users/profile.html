@@ -7,7 +7,7 @@
 
   <p><strong>Adresse e-mail :</strong> {{ user.email }}</p>
 
-  <form method="post">
+  <form class="account-form" method="post">
     {% csrf_token %}
     {{ form.as_p }}
     <button type="submit">Enregistrer</button>

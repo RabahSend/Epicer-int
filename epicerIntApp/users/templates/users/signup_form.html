@@ -5,7 +5,7 @@
 {% block content %}
   <h1>Créer un compte</h1>
   <p>Un e-mail de confirmation est nécessaire pour activer le compte. Cela ne valide pas la cotisation : l'association confirmera votre statut de membre après votre adhésion.</p>
-  <form method="post">
+  <form class="account-form" method="post">
     {% csrf_token %}
     {{ form.as_p }}
     <button type="submit">Créer mon compte</button>

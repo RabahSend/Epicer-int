@@ -8,6 +8,11 @@ from .models import User
 
 
 class SignupTests(TestCase):
+	def test_signup_form_uses_aligned_field_layout(self):
+		response = self.client.get(reverse("signup"))
+
+		self.assertContains(response, 'class="account-form"')
+
 	def test_signup_creates_non_member_account(self):
 		response = self.client.post(
 			reverse("signup"),
@@ -132,6 +137,11 @@ class LoginRedirectTests(TestCase):
 			password=self.password,
 		)
 
+	def test_login_form_uses_aligned_field_layout(self):
+		response = self.client.get(reverse("login"))
+
+		self.assertContains(response, 'class="account-form"')
+
 	def test_member_login_redirects_to_products(self):
 		response = self.client.post(
 			reverse("login"),
@@ -166,6 +176,11 @@ class ProfileTests(TestCase):
             last_name="Nom",
         )
         self.client.force_login(self.user)
+
+    def test_profile_form_uses_aligned_field_layout(self):
+        response = self.client.get(reverse("profile"))
+
+        self.assertContains(response, 'class="account-form"')
 
     def test_user_can_update_first_name_and_last_name(self):
         response = self.client.post(
