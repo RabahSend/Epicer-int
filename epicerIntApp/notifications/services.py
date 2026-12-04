@@ -1,9 +1,12 @@
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.conf import settings
+from django.core.mail import EmailMessage
 from django.utils import timezone
 
-from .models import Notification
-
+from notifications.models import Notification
+from orders.models import Order
+from users.models import User
 
 def send_in_app_notification(*, user, event, title, message):
     notification = Notification.objects.create(
@@ -28,3 +31,137 @@ def send_in_app_notification(*, user, event, title, message):
     notification.save(update_fields=["sent_at"])
 
     return notification
+
+def notify_product_updated(product):
+    """E-mail les cotisants actifs lorsqu'un administrateur modifie un produit actif."""
+    if not product.is_active:
+        return []
+    return _email_users(
+        members_with_active_subscription(),
+        Notification.Event.PRODUCT_UPDATED,
+        _clip(f"Article modifié : {product.name}"),
+        _product_message("Un article du catalogue Epicer'INT a été modifié.", product),
+    )
+
+
+def send_distribution_reminder(distribution):
+    """E-mail le rappel aux membres qui ont une commande non annulée."""
+    when = timezone.localtime(distribution.starts_at).strftime("%d/%m/%Y %H:%M")
+    location = distribution.location.strip() if distribution.location else "non précisé"
+    lines = [
+        "Rappel : une distribution Epicer'INT est prévue.",
+        "",
+        f"Début : {when}",
+        f"Lieu : {location}",
+    ]
+    if distribution.ends_at:
+        end = timezone.localtime(distribution.ends_at).strftime("%d/%m/%Y %H:%M")
+        lines.append(f"Fin : {end}")
+    lines.extend(
+        [
+            "",
+            "Vous avez une commande non annulée pour cette distribution.",
+        ]
+    )
+    return _email_users(
+        distribution_reminder_recipients(distribution),
+        Notification.Event.DISTRIBUTION_REMINDER,
+        "Rappel de distribution",
+        "\n".join(lines),
+    )
+
+
+def notify_order_cancelled(order):
+    """E-mail au membre que sa commande en attente est annulée."""
+    return _email_users(
+        _order_recipient(order),
+        Notification.Event.ORDER_CANCELLED,
+        f"Commande n°{order.pk} annulée",
+        _order_message("Votre commande Epicer'INT a été annulée.", order),
+    )
+
+
+def notify_order_refunded(order):
+    """E-mail au membre que son paiement est remboursé et sa commande annulée."""
+    amount = order.payment.amount
+    return _email_users(
+        _order_recipient(order),
+        Notification.Event.PAYMENT_REFUNDED,
+        f"Paiement remboursé : commande n°{order.pk}",
+        _order_message(
+            "Le paiement de votre commande Epicer'INT a été remboursé. La commande est annulée.",
+            order,
+            amount=amount,
+        ),
+    )
+
+
+def members_with_active_subscription():
+    return User.objects.filter(is_member=True).exclude(email="").order_by("email")
+
+
+def distribution_reminder_recipients(distribution):
+    user_ids = (
+        Order.objects.filter(distribution=distribution, user__is_member=True)
+        .exclude(status=Order.Status.CANCELLED)
+        .values_list("user_id", flat=True)
+        .distinct()
+    )
+    return User.objects.filter(pk__in=user_ids).exclude(email="").order_by("email")
+
+
+def _order_recipient(order):
+    return User.objects.filter(pk=order.user_id).exclude(email="").order_by("email")
+
+
+def _order_message(intro, order, amount=None):
+    when = timezone.localtime(order.distribution.starts_at).strftime("%d/%m/%Y %H:%M")
+    lines = [
+        intro,
+        "",
+        f"Commande n°{order.pk}",
+        f"Distribution : {when}",
+    ]
+    if amount is not None:
+        lines.append(f"Montant : {amount:.2f} €")
+    return "\n".join(lines)
+
+
+def _product_message(intro, product):
+    lines = [
+        intro,
+        "",
+        product.name,
+        f"Catégorie : {product.category}",
+        f"Prix : {product.price:.2f} €",
+    ]
+    description = (product.description or "").strip()
+    if description:
+        lines.extend(["", description])
+    return "\n".join(lines)
+
+
+def _email_users(users, event, title, message):
+    notifications = []
+    for user in users:
+        EmailMessage(
+            subject=title,
+            body=message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[user.email],
+        ).send(fail_silently=False)
+        notifications.append(
+            Notification.objects.create(
+                user=user,
+                event=event,
+                channel=Notification.Channel.EMAIL,
+                title=title,
+                message=message,
+                sent_at=timezone.now(),
+            )
+        )
+    return notifications
+
+
+def _clip(title):
+    return title[:200]

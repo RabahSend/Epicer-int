@@ -1,5 +1,6 @@
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.views.defaults import server_error
 
 from catalog.models import Category, Product
 from orders.models import Distribution
@@ -35,3 +36,73 @@ class SeedDemoTests(TestCase):
 		call_command("seed_demo")
 
 		self.assertEqual(Product.objects.filter(name="Riz").count(), 2)
+
+
+class NavigationTests(TestCase):
+	def test_staff_navigation_only_shows_staff_links(self):
+		staff = User.objects.create_user(
+			email="staff@example.com",
+			password="secure-test-password",
+			is_staff=True,
+			is_member=True,
+		)
+		self.client.force_login(staff)
+
+		response = self.client.get("/")
+
+		self.assertContains(response, "Accueil")
+		self.assertContains(response, "Produits")
+		self.assertContains(response, "Distributions")
+		self.assertContains(response, "Administration")
+		self.assertContains(response, "Déconnexion")
+		self.assertNotContains(response, "Commandes")
+		self.assertNotContains(response, "Notifications")
+		self.assertNotContains(response, "Mon compte")
+		self.assertNotContains(response, "Mon panier")
+		self.assertNotContains(response, "Adhérer")
+
+	def test_member_navigation_keeps_member_links(self):
+		member = User.objects.create_user(
+			email="member@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		self.client.force_login(member)
+
+		response = self.client.get("/")
+
+		self.assertContains(response, "Commandes")
+		self.assertContains(response, "Notifications")
+		self.assertContains(response, "Mon compte")
+		self.assertContains(response, "Mon panier")
+
+	def test_visitor_navigation_keeps_signup_link(self):
+		response = self.client.get("/")
+
+		self.assertContains(response, "Connexion")
+		self.assertContains(response, "Adhérer")
+
+
+class HealthTests(SimpleTestCase):
+	def test_health_returns_ok(self):
+		response = self.client.get("/health/")
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.content, b"ok")
+
+
+class ErrorPageTests(TestCase):
+	@override_settings(DEBUG=False)
+	def test_not_found_page_links_back_to_home(self):
+		response = self.client.get("/page-introuvable/")
+
+		self.assertEqual(response.status_code, 404)
+		self.assertContains(response, "Cette page est introuvable", status_code=404)
+		self.assertContains(response, 'href="/"', status_code=404)
+
+	def test_server_error_page_links_back_to_home(self):
+		request = RequestFactory().get("/")
+		response = server_error(request)
+
+		self.assertEqual(response.status_code, 500)
+		self.assertContains(response, "Une erreur est survenue", status_code=500)
+		self.assertContains(response, 'href="/"', status_code=500)

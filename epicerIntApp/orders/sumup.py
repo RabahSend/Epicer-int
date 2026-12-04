@@ -18,14 +18,16 @@ class SumUpError(Exception):
 PROVIDER = "SumUp"
 
 
+def sumup_is_configured():
+	return bool(settings.SUMUP_API_KEY and settings.SUMUP_MERCHANT_CODE)
+
+
 def sumup_config():
-	api_key = settings.SUMUP_API_KEY
-	merchant_code = settings.SUMUP_MERCHANT_CODE
-	if not api_key or not merchant_code:
+	if not sumup_is_configured():
 		raise SumUpNotConfigured("Renseignez SUMUP_API_KEY et SUMUP_MERCHANT_CODE.")
 	return {
-		"api_key": api_key,
-		"merchant_code": merchant_code,
+		"api_key": settings.SUMUP_API_KEY,
+		"merchant_code": settings.SUMUP_MERCHANT_CODE,
 		"currency": settings.SUMUP_CURRENCY,
 		"api_base_url": settings.SUMUP_API_BASE_URL.rstrip("/"),
 	}

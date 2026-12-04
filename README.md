@@ -12,7 +12,7 @@ cd Epicer-int
 sh ./run.sh
 ```
 
-L'application est accessible sur [http://localhost:8000](http://localhost:8000).
+L'application est accessible sur [http://localhost:8080](http://localhost:8080).
 
 ## Comptes par défaut
 
@@ -36,6 +36,20 @@ Pour arrêter les services :
 
 ```bash
 docker compose down
+```
+
+## Tests
+
+Les tests tournent dans Docker. Les paquets restent dans les conteneurs.
+
+```bash
+docker compose run --rm --entrypoint python web manage.py test --exclude-tag=e2e
+```
+
+Les tests end to end ouvrent Chromium dans un conteneur à part. Le premier lancement construit l'image.
+
+```bash
+docker compose --profile e2e run --rm --build e2e
 ```
 
 ## Règles d'accès
@@ -87,7 +101,7 @@ Le site devra permettre :
 - **E-mail :** `admin@epicerint.local`
 - **Mot de passe :** `projetinfo1A`
 
-L'administration est accessible sur [http://localhost:8000/admin/](http://localhost:8000/admin/). Ces identifiants sont réservés au développement local : change le mot de passe avant tout déploiement. Les identifiants peuvent être personnalisés avec les variables `DJANGO_SUPERUSER_EMAIL` et `DJANGO_SUPERUSER_PASSWORD`.
+L'administration est accessible sur [http://localhost:8080/admin/](http://localhost:8080/admin/). Ces identifiants sont réservés au développement local : change le mot de passe avant tout déploiement. Les identifiants peuvent être personnalisés avec les variables `DJANGO_SUPERUSER_EMAIL` et `DJANGO_SUPERUSER_PASSWORD`.
 
 ## Roadmap
 

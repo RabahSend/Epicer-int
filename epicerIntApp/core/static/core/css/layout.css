@@ -136,6 +136,13 @@
     text-decoration: none;
     cursor: pointer;
   }
+  .button--secondary {
+    background: transparent;
+    color: var(--vert);
+    border: 1px solid var(--vert);
+  }
+  .payment-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .payment-actions form { margin: 0; }
   .availability--in-stock { color: var(--vert); }
   .category-section { margin-top: 2rem; }
   .category-section > h2 { margin-bottom: 0.5rem; }
@@ -144,8 +151,60 @@
   .cart-table th, .cart-table td { padding: 0.75rem; border-bottom: 1px solid #c9c3b6; text-align: left; }
   .cart-table td form { display: inline; margin-left: 0.75rem; }
   form p input { padding: 0.45rem; font: inherit; max-width: 100%; }
+  .account-form {
+    max-width: 32rem;
+    --form-label-width: 10rem;
+    --form-column-gap: 1rem;
+  }
+  .account-form > p {
+    display: grid;
+    grid-template-columns: var(--form-label-width) minmax(0, 1fr);
+    column-gap: var(--form-column-gap);
+    row-gap: 0.35rem;
+    align-items: start;
+    margin: 0 0 1rem;
+  }
+  .account-form > p > label {
+    grid-column: 1;
+    padding-top: 0.55rem;
+    font-weight: 600;
+  }
+  .account-form > p > input,
+  .account-form > p > select,
+  .account-form > p > textarea {
+    grid-column: 2;
+    min-width: 0;
+    width: 100%;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid #8a857a;
+    background: var(--papier);
+    color: var(--encre);
+    font: inherit;
+  }
+  .account-form > p > br { display: none; }
+  .account-form > p > .helptext { grid-column: 2; }
+  .account-form > ul.errorlist {
+    width: calc(100% - var(--form-label-width) - var(--form-column-gap));
+    margin: 0 0 0.4rem calc(var(--form-label-width) + var(--form-column-gap));
+    padding-left: 1.25rem;
+    color: #a32121;
+  }
+  .account-form .helptext {
+    display: block;
+    color: #57534e;
+    font-size: 0.9rem;
+  }
   .filter-nav { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
   .filter-nav a[aria-current="page"] { font-weight: 700; text-decoration: underline; }
+  .message--toast {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1000;
+    max-width: min(24rem, calc(100vw - 2rem));
+    border-left: 0.3rem solid var(--vert-clair);
+    box-shadow: 0 2px 12px rgb(28 25 23 / 20%);
+  }
   .confirm-dialog {
     border: 0;
     padding: 1.25rem;
@@ -171,6 +230,10 @@
     .product-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .product-item form { flex-wrap: wrap; }
     .cart-table { font-size: 0.9rem; }
+    .account-form {
+      --form-label-width: 7rem;
+      --form-column-gap: 0.65rem;
+    }
   }
 
   @media (max-width: 480px) {

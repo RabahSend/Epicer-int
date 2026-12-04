@@ -11,6 +11,7 @@ from orders.services import (
 	collect_order_payment,
 	create_order_from_cart,
 	fail_order_payment,
+	refund_order_payment,
 	mark_order_as_picked_up,
 	mark_order_as_ready,
 )
@@ -46,10 +47,12 @@ class CartAccessTests(TestCase):
 		)
 		self.client.force_login(user)
 
-		response = self.client.post(self.add_url, {"quantity": 2})
+		response = self.client.post(self.add_url, {"quantity": 2}, follow=True)
 
-		self.assertRedirects(response, reverse("cart"))
+		self.assertRedirects(response, reverse("products"))
 		self.assertEqual(self.client.session["cart"], {str(self.product.pk): 2})
+		self.assertContains(response, f"{self.product.name} a été ajouté au panier.")
+		self.assertContains(response, 'class="message message--toast"')
 
 		response = self.client.post(self.add_url, {"quantity": 2})
 
@@ -895,6 +898,218 @@ class FailOrderPaymentTests(TestCase):
 		self.assertEqual(first.status, Order.Status.PENDING)
 		self.assertEqual(second.status, Order.Status.PENDING)
 		self.assertFalse(Payment.objects.exists())
+
+	def test_member_cannot_open_the_order_admin(self):
+		self.client.force_login(self.member)
+		url = reverse("admin:orders_order_changelist")
+
+		response = self.client.get(url)
+
+		self.assertRedirects(response, f"/admin/login/?next={url}")
+
+
+class RefundOrderPaymentTests(TestCase):
+	def setUp(self):
+		category = Category.objects.create(name="Féculents")
+		self.product = Product.objects.create(
+			name="Pâtes", category=category, price="1.50", stock=3
+		)
+		self.other_product = Product.objects.create(
+			name="Riz", category=category, price="2.00", stock=4
+		)
+		self.member = User.objects.create_user(
+			email="member@example.com",
+			password="secure-test-password",
+			is_member=True,
+		)
+		self.admin = User.objects.create_superuser(
+			email="admin@example.com",
+			password="secure-test-password",
+		)
+		self.distribution = Distribution.objects.create(
+			starts_at=timezone.now(),
+			location="C206",
+		)
+
+	def make_order(self, status, quantity=2, payment_status=Payment.Status.SUCCEEDED):
+		order = Order.objects.create(
+			user=self.member,
+			distribution=self.distribution,
+			status=status,
+		)
+		OrderItem.objects.create(
+			order=order,
+			product=self.product,
+			quantity=quantity,
+			unit_price="1.50",
+		)
+		if payment_status is not None:
+			Payment.objects.create(
+				order=order,
+				amount=Decimal("3.00"),
+				status=payment_status,
+				provider="Lydia",
+				external_id="tx-123",
+			)
+		return order
+
+	def test_paid_ready_and_picked_up_orders_are_refunded_and_restocked(self):
+		for status in (Order.Status.PAID, Order.Status.READY, Order.Status.PICKED_UP):
+			with self.subTest(status=status):
+				self.product.stock = 3
+				self.product.save(update_fields=["stock"])
+				order = self.make_order(status, quantity=2)
+
+				self.assertTrue(refund_order_payment(order))
+				order.refresh_from_db()
+				self.product.refresh_from_db()
+				payment = order.payment
+				self.assertEqual(order.status, Order.Status.CANCELLED)
+				self.assertEqual(payment.status, Payment.Status.REFUNDED)
+				self.assertEqual(payment.amount, Decimal("3.00"))
+				self.assertEqual(payment.provider, "Lydia")
+				self.assertEqual(payment.external_id, "tx-123")
+				self.assertEqual(self.product.stock, 5)
+
+	def test_each_line_returns_to_stock(self):
+		order = self.make_order(Order.Status.PICKED_UP, quantity=2)
+		OrderItem.objects.create(
+			order=order,
+			product=self.other_product,
+			quantity=1,
+			unit_price="2.00",
+		)
+
+		self.assertTrue(refund_order_payment(order))
+		self.product.refresh_from_db()
+		self.other_product.refresh_from_db()
+		self.assertEqual(self.product.stock, 5)
+		self.assertEqual(self.other_product.stock, 5)
+
+	def test_pending_failed_and_refunded_payments_are_refused(self):
+		stock = self.product.stock
+		for payment_status in (
+			Payment.Status.PENDING,
+			Payment.Status.FAILED,
+			Payment.Status.REFUNDED,
+		):
+			with self.subTest(payment_status=payment_status):
+				order = self.make_order(Order.Status.PAID, payment_status=payment_status)
+
+				self.assertFalse(refund_order_payment(order))
+				order.refresh_from_db()
+				self.product.refresh_from_db()
+				self.assertEqual(order.status, Order.Status.PAID)
+				self.assertEqual(order.payment.status, payment_status)
+				self.assertEqual(self.product.stock, stock)
+
+	def test_order_without_payment_is_refused(self):
+		order = self.make_order(Order.Status.PAID, payment_status=None)
+		stock = self.product.stock
+
+		self.assertFalse(refund_order_payment(order))
+		order.refresh_from_db()
+		self.product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PAID)
+		self.assertFalse(Payment.objects.filter(order=order).exists())
+		self.assertEqual(self.product.stock, stock)
+
+	def test_pending_and_cancelled_orders_are_refused(self):
+		stock = self.product.stock
+		for status in (Order.Status.PENDING, Order.Status.CANCELLED):
+			with self.subTest(status=status):
+				order = self.make_order(status)
+
+				self.assertFalse(refund_order_payment(order))
+				order.refresh_from_db()
+				self.product.refresh_from_db()
+				self.assertEqual(order.status, status)
+				self.assertEqual(order.payment.status, Payment.Status.SUCCEEDED)
+				self.assertEqual(self.product.stock, stock)
+
+	def test_admin_confirms_before_the_refund_is_recorded(self):
+		order = self.make_order(Order.Status.PAID)
+		self.client.force_login(self.admin)
+
+		response = self.client.post(
+			reverse("admin:orders_order_changelist"),
+			{"action": "refund_payment", "_selected_action": [order.pk]},
+		)
+
+		self.assertContains(response, "Rembourser")
+		order.refresh_from_db()
+		self.product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PAID)
+		self.assertEqual(order.payment.status, Payment.Status.SUCCEEDED)
+		self.assertEqual(self.product.stock, 3)
+
+	def test_admin_refunds_a_succeeded_payment(self):
+		order = self.make_order(Order.Status.READY)
+		self.client.force_login(self.admin)
+
+		response = self.client.post(
+			reverse("admin:orders_order_changelist"),
+			{
+				"action": "refund_payment",
+				"apply": "1",
+				"_selected_action": [order.pk],
+			},
+			follow=True,
+		)
+
+		self.assertEqual(response.status_code, 200)
+		order.refresh_from_db()
+		self.product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.CANCELLED)
+		self.assertEqual(order.payment.status, Payment.Status.REFUNDED)
+		self.assertEqual(self.product.stock, 5)
+		self.assertContains(response, "est remboursé")
+
+	def test_admin_cannot_refund_a_failed_payment(self):
+		order = self.make_order(Order.Status.PAID, payment_status=Payment.Status.FAILED)
+		self.client.force_login(self.admin)
+
+		response = self.client.post(
+			reverse("admin:orders_order_changelist"),
+			{
+				"action": "refund_payment",
+				"apply": "1",
+				"_selected_action": [order.pk],
+			},
+			follow=True,
+		)
+
+		order.refresh_from_db()
+		self.product.refresh_from_db()
+		self.assertEqual(order.status, Order.Status.PAID)
+		self.assertEqual(order.payment.status, Payment.Status.FAILED)
+		self.assertEqual(self.product.stock, 3)
+		self.assertContains(response, "ne peut pas être remboursé")
+
+	def test_admin_cannot_refund_several_orders_at_once(self):
+		first = self.make_order(Order.Status.PAID)
+		second = self.make_order(Order.Status.READY)
+		self.client.force_login(self.admin)
+
+		response = self.client.post(
+			reverse("admin:orders_order_changelist"),
+			{
+				"action": "refund_payment",
+				"apply": "1",
+				"_selected_action": [first.pk, second.pk],
+			},
+			follow=True,
+		)
+
+		self.assertContains(response, "Sélectionne une seule commande")
+		first.refresh_from_db()
+		second.refresh_from_db()
+		self.product.refresh_from_db()
+		self.assertEqual(first.status, Order.Status.PAID)
+		self.assertEqual(second.status, Order.Status.READY)
+		self.assertEqual(first.payment.status, Payment.Status.SUCCEEDED)
+		self.assertEqual(second.payment.status, Payment.Status.SUCCEEDED)
+		self.assertEqual(self.product.stock, 3)
 
 	def test_member_cannot_open_the_order_admin(self):
 		self.client.force_login(self.member)

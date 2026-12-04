@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from orders.forms import DistributionForm
@@ -19,9 +20,17 @@ from orders.services import (
 	fail_order_payment,
 	open_distribution,
 )
-from orders.sumup import PROVIDER, SumUpError, SumUpNotConfigured, create_checkout, retrieve_checkout
+from orders.sumup import (
+	PROVIDER,
+	SumUpError,
+	SumUpNotConfigured,
+	create_checkout,
+	retrieve_checkout,
+	sumup_is_configured,
+)
 from orders.models import Distribution, Order
 from catalog.models import Product
+from notifications.services import send_distribution_reminder
 
 
 @login_required
@@ -106,8 +115,8 @@ def add_to_cart(request, product_id):
 
 	cart[str(product.pk)] = current_quantity + quantity
 	request.session["cart"] = cart
-	messages.success(request, f"{product.name} a été ajouté au panier.")
-	return redirect("cart")
+	messages.success(request, f"{product.name} a été ajouté au panier.", extra_tags="toast")
+	return redirect("products")
 
 @member_required
 @require_POST
@@ -127,6 +136,16 @@ def place_order(request):
 	return redirect("orders")
 
 
+LOCAL_PROVIDER = "Local"
+
+
+def _order_total(order):
+	return sum(
+		(item.unit_price * item.quantity for item in order.items.all()),
+		Decimal("0"),
+	)
+
+
 @login_required
 @require_POST
 def pay_order(request, order_id):
@@ -135,10 +154,10 @@ def pay_order(request, order_id):
 		messages.error(request, "Cette commande ne peut plus être payée.")
 		return redirect("orders")
 
-	amount = sum(
-		(item.unit_price * item.quantity for item in order.items.all()),
-		Decimal("0"),
-	)
+	if not sumup_is_configured():
+		return redirect("order_local_payment", order_id=order.pk)
+
+	amount = _order_total(order)
 	return_url = request.build_absolute_uri(reverse("order_payment_return", args=[order.pk]))
 	try:
 		checkout = create_checkout(
@@ -163,6 +182,37 @@ def pay_order(request, order_id):
 	checkouts[str(order.pk)] = checkout["id"]
 	request.session["sumup_checkouts"] = checkouts
 	return redirect(payment_url)
+
+
+@login_required
+def local_payment(request, order_id):
+	order = get_object_or_404(Order, pk=order_id, user=request.user)
+	if sumup_is_configured():
+		messages.error(request, "Le paiement se fait en ligne.")
+		return redirect("orders")
+	if not can_start_order_payment(order):
+		messages.error(request, "Cette commande ne peut plus être payée.")
+		return redirect("orders")
+
+	decision = request.POST.get("decision")
+	if request.method == "POST" and decision == "pay":
+		if collect_order_payment(order, provider=LOCAL_PROVIDER):
+			messages.success(request, "Votre commande est payée.")
+		else:
+			messages.error(request, "Cette commande ne peut plus être payée.")
+		return redirect("orders")
+	if request.method == "POST" and decision == "refuse":
+		if fail_order_payment(order, provider=LOCAL_PROVIDER):
+			messages.error(request, "Le paiement a échoué. La commande reste en attente.")
+		else:
+			messages.error(request, "Cette commande ne peut plus être payée.")
+		return redirect("orders")
+
+	return render(
+		request,
+		"orders/payment.html",
+		{"order": order, "total": _order_total(order)},
+	)
 
 
 def _sumup_checkout_id(request, order):
@@ -302,6 +352,28 @@ def distribution_close(request, distribution_id):
 	distribution = get_object_or_404(Distribution, pk=distribution_id)
 	close_distribution(distribution)
 	messages.success(request, "La distribution est fermée.")
+	return redirect("distributions")
+
+
+@admin_required
+@require_POST
+def distribution_remind(request, distribution_id):
+	distribution = get_object_or_404(Distribution, pk=distribution_id)
+	sent = send_distribution_reminder(distribution)
+	when = timezone.localtime(distribution.starts_at).strftime("%d/%m/%Y %H:%M")
+	count = len(sent)
+	if count == 0:
+		messages.warning(
+			request,
+			f"Aucun rappel envoyé pour la distribution du {when} : aucune commande non annulée.",
+		)
+	elif count == 1:
+		messages.success(request, f"Rappel envoyé à 1 membre pour la distribution du {when}.")
+	else:
+		messages.success(
+			request,
+			f"Rappel envoyé à {count} membres pour la distribution du {when}.",
+		)
 	return redirect("distributions")
 
 

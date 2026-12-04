@@ -16,13 +16,14 @@
         <a href="{% url 'home' %}">Accueil</a>
         <a href="{% url 'products' %}">Produits</a>
         {% if user.is_authenticated %}
-          <a href="{% url 'orders' %}">Commandes</a>
-          <a href="#">Notifications</a>
-          <a href="{% url 'profile' %}">Mon compte</a>
-          {% if user.is_member %}<a href="{% url 'cart' %}">Mon panier</a>{% endif %}
           {% if user.is_staff %}
             <a href="{% url 'distributions' %}">Distributions</a>
             <a href="{% url 'admin:index' %}">Administration</a>
+          {% else %}
+            <a href="{% url 'orders' %}">Commandes</a>
+            <a href="#">Notifications</a>
+            <a href="{% url 'profile' %}">Mon compte</a>
+            {% if user.is_member %}<a href="{% url 'cart' %}">Mon panier</a>{% endif %}
           {% endif %}
           <form action="{% url 'logout' %}" method="post">
             {% csrf_token %}
@@ -37,8 +38,11 @@
   </header>
 
   <main class="site-main">
-    {% for message in messages %}<p class="message">{{ message }}</p>{% endfor %}
+    {% for message in messages %}
+      <p class="message{% if 'toast' in message.tags %} message--toast{% endif %}"{% if 'toast' in message.tags %} role="status" aria-live="polite"{% endif %}>{{ message }}</p>
+    {% endfor %}
     {% block content %}{% endblock %}
   </main>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

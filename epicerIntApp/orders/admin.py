@@ -7,6 +7,7 @@ from orders.services import (
     fail_order_payment,
     mark_order_as_picked_up,
     mark_order_as_ready,
+    refund_order_payment,
 )
 
 
@@ -82,6 +83,25 @@ def fail_payment(modeladmin, request, queryset):
     )
 
 
+@admin.action(description="Rembourser le paiement")
+def refund_payment(modeladmin, request, queryset):
+    if queryset.count() != 1:
+        messages.error(request, "Sélectionne une seule commande pour rembourser son paiement.")
+        return None
+    order = queryset.get()
+    if request.POST.get("apply"):
+        if refund_order_payment(order):
+            messages.success(request, f"Le paiement de la commande n°{order.pk} est remboursé.")
+        else:
+            messages.error(request, f"Le paiement de la commande n°{order.pk} ne peut pas être remboursé.")
+        return None
+    return render(
+        request,
+        "admin/orders/refund_payment.html",
+        {"orders": queryset, "title": "Rembourser le paiement"},
+    )
+
+
 @admin.action(description="Marquer comme prête à récupérer")
 def mark_as_ready(modeladmin, request, queryset):
     for order in queryset:
@@ -103,7 +123,7 @@ def mark_as_picked_up(modeladmin, request, queryset):
 class OrderAdmin(admin.ModelAdmin):
     list_display = ("id", "user", "distribution", "products", "status", "created_at", "picked_up_at")
     list_filter = ("status",)
-    actions = [collect_payment, fail_payment, mark_as_ready, mark_as_picked_up]
+    actions = [collect_payment, fail_payment, refund_payment, mark_as_ready, mark_as_picked_up]
     inlines = [OrderItemInline, PaymentInline]
 
     def get_queryset(self, request):
