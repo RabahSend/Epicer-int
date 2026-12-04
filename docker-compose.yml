@@ -37,9 +37,18 @@ services:
       SUMUP_CURRENCY: ${SUMUP_CURRENCY:-EUR}
       SUMUP_API_BASE_URL: ${SUMUP_API_BASE_URL:-https://api.sumup.com}
       SEED_DEMO: ${SEED_DEMO:-1}
+      EMAIL_HOST: ${EMAIL_HOST:-mailpit}
+      EMAIL_PORT: ${EMAIL_PORT:-1025}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-false}
+      EMAIL_USE_SSL: ${EMAIL_USE_SSL:-false}
+      DJANGO_DEFAULT_FROM_EMAIL: ${DJANGO_DEFAULT_FROM_EMAIL:-noreply@epicerint.local}
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/')"]
       interval: 5s
@@ -60,9 +69,18 @@ services:
       POSTGRES_DB: epicerint
       POSTGRES_USER: epicerint
       POSTGRES_PASSWORD: epicerint
+      EMAIL_HOST: ${EMAIL_HOST:-mailpit}
+      EMAIL_PORT: ${EMAIL_PORT:-1025}
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "8025:8025"
 
   proxy:
     image: nginx:1.27-alpine
