@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.utils import timezone
 from django.db import transaction
 from catalog.models import Product
+from notifications.services import notify_order_cancelled, notify_order_refunded
 from orders.models import Distribution, Order, OrderItem, Payment
 
 def mark_order_as_picked_up(order):
@@ -137,6 +138,7 @@ def cancel_order(order):
 
 		order.status = Order.Status.CANCELLED
 		order.save(update_fields=["status", "updated_at"])
+	notify_order_cancelled(order)
 	return True
 
 
@@ -173,6 +175,7 @@ def refund_order_payment(order):
 		current.status = Order.Status.CANCELLED
 		current.save(update_fields=["status", "updated_at"])
 		order.status = current.status
+	notify_order_refunded(order)
 	return True
 
 

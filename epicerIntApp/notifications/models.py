@@ -9,6 +9,8 @@ class Notification(models.Model):
         PRODUCT_ADDED = "product_added", "Nouvel article"
         PRODUCT_UPDATED = "product_updated", "Article modifié"
         DISTRIBUTION_REMINDER = "distribution_reminder", "Rappel de distribution"
+        ORDER_CANCELLED = "order_cancelled", "Commande annulée"
+        PAYMENT_REFUNDED = "payment_refunded", "Paiement remboursé"
 
     class Channel(models.TextChoices):
         IN_APP = "in_app", "Dans l'application"

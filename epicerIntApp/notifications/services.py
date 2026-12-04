@@ -46,6 +46,31 @@ def send_distribution_reminder(distribution):
     )
 
 
+def notify_order_cancelled(order):
+    """E-mail au membre que sa commande en attente est annulée."""
+    return _email_users(
+        _order_recipient(order),
+        Notification.Event.ORDER_CANCELLED,
+        f"Commande n°{order.pk} annulée",
+        _order_message("Votre commande Epicer'INT a été annulée.", order),
+    )
+
+
+def notify_order_refunded(order):
+    """E-mail au membre que son paiement est remboursé et sa commande annulée."""
+    amount = order.payment.amount
+    return _email_users(
+        _order_recipient(order),
+        Notification.Event.PAYMENT_REFUNDED,
+        f"Paiement remboursé : commande n°{order.pk}",
+        _order_message(
+            "Le paiement de votre commande Epicer'INT a été remboursé. La commande est annulée.",
+            order,
+            amount=amount,
+        ),
+    )
+
+
 def members_with_active_subscription():
     return User.objects.filter(is_member=True).exclude(email="").order_by("email")
 
@@ -58,6 +83,23 @@ def distribution_reminder_recipients(distribution):
         .distinct()
     )
     return User.objects.filter(pk__in=user_ids).exclude(email="").order_by("email")
+
+
+def _order_recipient(order):
+    return User.objects.filter(pk=order.user_id).exclude(email="").order_by("email")
+
+
+def _order_message(intro, order, amount=None):
+    when = timezone.localtime(order.distribution.starts_at).strftime("%d/%m/%Y %H:%M")
+    lines = [
+        intro,
+        "",
+        f"Commande n°{order.pk}",
+        f"Distribution : {when}",
+    ]
+    if amount is not None:
+        lines.append(f"Montant : {amount:.2f} €")
+    return "\n".join(lines)
 
 
 def _product_message(intro, product):

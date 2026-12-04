@@ -82,7 +82,7 @@ class EmailNotificationTests(TestCase):
         self.assertEqual(mail.outbox[0].subject, "Article modifié : Riz complet")
         self.assertIn("3.00 €", mail.outbox[0].body)
 
-    def test_admin_stock_edit_emails_but_an_order_or_cancellation_does_not(self):
+    def test_cancellation_emails_the_buyer_and_a_stock_edit_emails_members(self):
         product = Product.objects.create(
             name="Riz",
             category=self.category,
@@ -108,7 +108,13 @@ class EmailNotificationTests(TestCase):
         self.assertTrue(cancel_order(order))
         product.refresh_from_db()
         self.assertEqual(product.stock, 4)
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.member.email])
+        cancelled = Notification.objects.get()
+        self.assertEqual(cancelled.event, Notification.Event.ORDER_CANCELLED)
+        self.assertEqual(cancelled.channel, Notification.Channel.EMAIL)
+        self.assertEqual(cancelled.user, self.member)
+        self.assertIsNotNone(cancelled.sent_at)
 
         response = self.client.post(
             reverse("admin:catalog_product_change", args=[product.pk]),
@@ -118,13 +124,13 @@ class EmailNotificationTests(TestCase):
         self.assertRedirects(response, reverse("admin:catalog_product_changelist"))
         product.refresh_from_db()
         self.assertEqual(product.stock, 9)
-        self.assertEqual(Notification.objects.count(), 2)
+        self.assertEqual(Notification.objects.count(), 3)
         self.assertEqual(
-            Notification.objects.first().event,
-            Notification.Event.PRODUCT_UPDATED,
+            Notification.objects.filter(event=Notification.Event.PRODUCT_UPDATED).count(),
+            2,
         )
 
-    def test_refund_restocks_without_email(self):
+    def test_refund_restocks_and_emails_the_buyer(self):
         product = Product.objects.create(
             name="Riz",
             category=self.category,
@@ -151,8 +157,17 @@ class EmailNotificationTests(TestCase):
         product.refresh_from_db()
         self.assertEqual(product.stock, 4)
         self.assertEqual(order.status, Order.Status.CANCELLED)
-        self.assertEqual(len(mail.outbox), 0)
-        self.assertEqual(Notification.objects.count(), 0)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.member.email])
+        self.assertEqual(mail.outbox[0].subject, f"Paiement remboursé : commande n°{order.pk}")
+        self.assertIn("2.50 €", mail.outbox[0].body)
+        refunded = Notification.objects.get()
+        self.assertEqual(refunded.event, Notification.Event.PAYMENT_REFUNDED)
+        self.assertEqual(refunded.channel, Notification.Channel.EMAIL)
+        self.assertEqual(refunded.user, self.member)
+        self.assertIsNotNone(refunded.sent_at)
+        self.assertFalse(refund_order_payment(order))
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_saving_an_active_product_without_changes_does_not_email(self):
         product = Product.objects.create(
