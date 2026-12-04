@@ -106,15 +106,27 @@ class EndToEndTests(StaticLiveServerTestCase):
 		self.page.locator("#id_password2").fill("secure-test-password")
 		self.page.get_by_role("button", name="Créer mon compte").click()
 
-		self.expect(self.page.get_by_role("heading", name="Mon compte")).to_be_visible()
+		self.expect(self.page.get_by_role("heading", name="Confirmez votre adresse")).to_be_visible()
 		self.expect(self.page.get_by_text("ada@example.com")).to_be_visible()
+		user = User.objects.get(email="ada@example.com")
+		self.assertFalse(user.is_active)
+		self.assertFalse(user.is_member)
+
+		from users.services import confirmation_token
+
+		self.page.goto(self.live_server_url + reverse("signup_confirm", args=[confirmation_token(user)]))
+		self.expect(self.page.get_by_text("Votre adresse e-mail est confirmée.")).to_be_visible()
+		user.refresh_from_db()
+		self.assertTrue(user.is_active)
+
+		self.page.locator("#id_username").fill("ada@example.com")
+		self.page.locator("#id_password").fill("secure-test-password")
+		self.page.get_by_role("button", name="Se connecter").click()
+		self.goto("profile")
+		self.expect(self.page.get_by_role("heading", name="Mon compte")).to_be_visible()
 		self.expect(self.page.get_by_text("En attente de validation")).to_be_visible()
 		nav = self.page.get_by_role("navigation", name="Navigation principale")
 		self.expect(nav.get_by_role("link", name="Mon panier")).to_have_count(0)
-
-		user = User.objects.get(email="ada@example.com")
-		self.assertFalse(user.is_member)
-		self.assertEqual(user.username, "ada@example.com")
 
 	def test_member_adds_product_within_stock_and_places_order(self):
 		category = Category.objects.create(name="Féculents")
