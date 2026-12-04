@@ -33,16 +33,34 @@ def send_in_app_notification(*, user, event, title, message):
     return notification
 
 def notify_product_updated(product):
-    """E-mail les cotisants actifs lorsqu'un administrateur modifie un produit actif."""
+    """Notifie les cotisants lorsqu'un administrateur modifie un produit actif."""
     if not product.is_active:
         return []
-    return _email_users(
-        members_with_active_subscription(),
-        Notification.Event.PRODUCT_UPDATED,
-        _clip(f"Article modifié : {product.name}"),
-        _product_message("Un article du catalogue Epicer'INT a été modifié.", product),
+
+    users = list(members_with_active_subscription())
+    event = Notification.Event.PRODUCT_UPDATED
+    title = _clip(f"Article modifié : {product.name}")
+    message = _product_message(
+        "Un article du catalogue Epicer'INT a été modifié.",
+        product,
     )
 
+    email_notifications = _email_users(
+        users,
+        event,
+        title,
+        message,
+    )
+
+    for user in users:
+        send_in_app_notification(
+            user=user,
+            event=event,
+            title=title,
+            message=message,
+        )
+
+    return email_notifications
 
 def send_distribution_reminder(distribution):
     """E-mail le rappel aux membres qui ont une commande non annulée."""
