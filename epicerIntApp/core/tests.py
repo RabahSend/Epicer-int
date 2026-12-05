@@ -1,5 +1,8 @@
+from datetime import datetime
+
 from django.core.management import call_command
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 from django.views.defaults import server_error
 
 from catalog.models import Category, Product
@@ -7,6 +10,42 @@ from orders.models import Distribution
 from users.models import User
 
 from .management.commands.seed_demo import DEMO_MEMBER_EMAIL, PRODUCTS
+
+
+class HomePageTests(TestCase):
+	def test_homepage_introduces_the_association_without_mentioning_price(self):
+		response = self.client.get("/")
+
+		self.assertContains(response, "Épicer’INT accompagne")
+		self.assertContains(response, "fruits et légumes frais")
+		self.assertContains(response, "Venez nous rencontrer")
+		self.assertContains(response, "Découvrir les produits")
+		self.assertNotContains(response, "2 €")
+
+	def test_homepage_says_when_no_distribution_is_open(self):
+		Distribution.objects.create(
+			starts_at=timezone.make_aware(datetime(2026, 12, 10, 14, 30)),
+			location="Ancienne salle",
+			is_active=False,
+		)
+
+		response = self.client.get("/")
+
+		self.assertContains(response, "Aucune distribution n’est ouverte pour le moment.")
+		self.assertNotContains(response, "Ancienne salle")
+
+	def test_homepage_shows_active_distribution_date_and_location(self):
+		Distribution.objects.create(
+			starts_at=timezone.make_aware(datetime(2026, 12, 10, 12, 0)),
+			location="TSP",
+			is_active=True,
+		)
+
+		response = self.client.get("/")
+
+		self.assertContains(response, "10/12/2026 12:00")
+		self.assertContains(response, "Lieu : TSP")
+		self.assertNotContains(response, "Aucune distribution n’est ouverte")
 
 
 class SeedDemoTests(TestCase):

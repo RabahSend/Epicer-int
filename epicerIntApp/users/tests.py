@@ -1,10 +1,20 @@
+import re
+
 from django.core import mail
+from django.core.signing import TimestampSigner
 from django.test import TestCase
 from django.urls import reverse
 
-from users.services import confirmation_token
+from users.services import SIGNUP_SALT
 
 from .models import User
+
+
+def confirmation_token_from_email(message):
+	match = re.search(r"/inscription/confirmer/([^/\s]+)", message.body)
+	if match is None:
+		raise AssertionError(message.body)
+	return match.group(1)
 
 
 class SignupTests(TestCase):
@@ -59,7 +69,9 @@ class SignupTests(TestCase):
 		self.assertFalse(user.is_active)
 		self.assertEqual(len(mail.outbox), 1)
 		self.assertEqual(mail.outbox[0].to, ["visitor@example.com"])
-		self.assertIn(reverse("signup_confirm", args=[confirmation_token(user)]), mail.outbox[0].body)
+		token = confirmation_token_from_email(mail.outbox[0])
+		self.assertEqual(TimestampSigner(salt=SIGNUP_SALT).unsign(token), str(user.pk))
+		self.assertIn(reverse("signup_confirm", args=[token]), mail.outbox[0].body)
 
 	def test_signup_allows_creating_multiple_accounts(self):
 		for email in ("first@example.com", "second@example.com"):
@@ -91,9 +103,10 @@ class SignupTests(TestCase):
 			},
 		)
 		user = User.objects.get(email="visitor@example.com")
+		token = confirmation_token_from_email(mail.outbox[0])
 
 		response = self.client.get(
-			reverse("signup_confirm", args=[confirmation_token(user)]),
+			reverse("signup_confirm", args=[token]),
 			follow=True,
 		)
 
