@@ -8,6 +8,30 @@ from .models import User
 
 
 class SignupTests(TestCase):
+	def test_signup_password_help_text_is_in_french(self):
+		response = self.client.get(reverse("signup"))
+
+		self.assertContains(
+			response,
+			"Votre mot de passe ne peut pas trop ressembler à vos autres informations personnelles.",
+		)
+		self.assertContains(
+			response,
+			"Votre mot de passe doit contenir au minimum 8 caractères.",
+		)
+		self.assertContains(
+			response,
+			"Votre mot de passe ne peut pas être un mot de passe couramment utilisé.",
+		)
+		self.assertContains(
+			response,
+			"Votre mot de passe ne peut pas être entièrement numérique.",
+		)
+		self.assertContains(
+			response,
+			"Saisissez à nouveau le même mot de passe pour vérification.",
+		)
+
 	def test_signup_form_uses_aligned_field_layout(self):
 		response = self.client.get(reverse("signup"))
 
