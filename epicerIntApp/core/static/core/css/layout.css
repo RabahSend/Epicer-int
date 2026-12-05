@@ -83,6 +83,25 @@
     font-size: 0.8rem;
     color: var(--vert-clair);
   }
+
+  .home-section {
+    margin-top: 2rem;
+  }
+
+  .home-section h2 {
+    margin-bottom: 0.5rem;
+  }
+
+  .distribution-highlight {
+    padding: 1rem 1.25rem;
+    border-left: 4px solid var(--vert-clair);
+    background: var(--papier);
+  }
+
+  .distribution-highlight p:last-child {
+    margin-bottom: 0;
+  }
+
   .product-greeting {
     margin: 1.5rem 0 0;
     font-size: 2.25rem;

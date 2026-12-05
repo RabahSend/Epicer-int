@@ -5,7 +5,37 @@
 {% block content %}
   <section class="hero">
     <p class="hero__eyebrow">Association étudiante</p>
-    <h1>Des distributions alimentaires pour les étudiants</h1>
-    <p>Épicer'INT organise des distributions à destination des étudiants de Télécom SudParis et d'IMT-BS.</p>
+    <h1>Une épicerie solidaire pour les étudiants</h1>
+    <p>
+      Depuis plusieurs années, Épicer’INT accompagne les étudiants de Télécom SudParis et d’IMT-BS
+      pour leur faciliter l’accès à des produits alimentaires essentiels. Pendant la période du
+      Covid, l’association a aussi apporté un soutien concret aux personnes qui en avaient besoin.
+    </p>
+    <p><a class="button-link" href="{% url 'products' %}">Découvrir les produits</a></p>
+  </section>
+
+  <section class="home-section distribution-highlight" aria-labelledby="distribution-heading">
+    <h2 id="distribution-heading">Les prochaines distributions</h2>
+    {% if active_distribution %}
+      <p>
+        Une distribution est ouverte le
+        <time datetime="{{ active_distribution.starts_at|date:'c' }}">{{ active_distribution.starts_at|date:"d/m/Y H:i" }}</time>.
+      </p>
+      <p>Lieu : {{ active_distribution.location|default:"à confirmer" }}</p>
+    {% else %}
+      <p>Aucune distribution n’est ouverte pour le moment. Revenez bientôt pour découvrir les prochaines dates.</p>
+    {% endif %}
+  </section>
+
+  <section class="home-section">
+    <h2>Des produits essentiels et un accueil pour toutes et tous</h2>
+    <p>
+      Nous organisons régulièrement des distributions de féculents, de fruits et légumes frais,
+      de conserves et de produits sucrés, pour alléger vos courses. Le budget alimentaire peut vite
+      devenir une source de stress : choisir des produits abordables, renoncer à une sortie ou faire
+      face à une dépense imprévue. Quelle que soit votre situation, vous êtes les bienvenus à nos
+      événements. Venez nous rencontrer, discuter et poser vos questions. Envie de donner un coup de
+      main ? L’équipe d’Épicer’INT vous accueillera toujours avec plaisir.
+    </p>
   </section>
 {% endblock %}
