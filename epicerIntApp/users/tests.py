@@ -1,5 +1,8 @@
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
+
+from users.services import confirmation_token
 
 from .models import User
 
@@ -29,6 +32,11 @@ class SignupTests(TestCase):
 			"Saisissez à nouveau le même mot de passe pour vérification.",
 		)
 
+	def test_signup_form_uses_aligned_field_layout(self):
+		response = self.client.get(reverse("signup"))
+
+		self.assertContains(response, 'class="account-form"')
+
 	def test_signup_creates_non_member_account(self):
 		response = self.client.post(
 			reverse("signup"),
@@ -41,13 +49,17 @@ class SignupTests(TestCase):
 			},
 		)
 
-		self.assertRedirects(response, reverse("profile"))
+		self.assertRedirects(response, reverse("signup_done"))
+		self.assertNotIn("_auth_user_id", self.client.session)
 		user = User.objects.get(email="visitor@example.com")
 		self.assertEqual(user.first_name, "Adel")
 		self.assertEqual(user.last_name, "Khaldoun")
 		self.assertEqual(user.username, "visitor@example.com")
 		self.assertFalse(user.is_member)
-		self.assertTrue(user.is_authenticated)
+		self.assertFalse(user.is_active)
+		self.assertEqual(len(mail.outbox), 1)
+		self.assertEqual(mail.outbox[0].to, ["visitor@example.com"])
+		self.assertIn(reverse("signup_confirm", args=[confirmation_token(user)]), mail.outbox[0].body)
 
 	def test_signup_allows_creating_multiple_accounts(self):
 		for email in ("first@example.com", "second@example.com"):
@@ -62,9 +74,73 @@ class SignupTests(TestCase):
 				},
 			)
 
-			self.assertRedirects(response, reverse("profile"))
+			self.assertRedirects(response, reverse("signup_done"))
 
-		self.assertEqual(User.objects.count(), 2)
+		self.assertEqual(User.objects.filter(is_active=False).count(), 2)
+		self.assertEqual(len(mail.outbox), 2)
+
+	def test_confirmation_link_activates_the_account(self):
+		self.client.post(
+			reverse("signup"),
+			{
+				"first_name": "Adel",
+				"last_name": "Khaldoun",
+				"email": "visitor@example.com",
+				"password1": "secure-test-password",
+				"password2": "secure-test-password",
+			},
+		)
+		user = User.objects.get(email="visitor@example.com")
+
+		response = self.client.get(
+			reverse("signup_confirm", args=[confirmation_token(user)]),
+			follow=True,
+		)
+
+		self.assertRedirects(response, reverse("login"))
+		self.assertContains(response, "Votre adresse e-mail est confirmée.")
+		user.refresh_from_db()
+		self.assertTrue(user.is_active)
+		self.assertFalse(user.is_member)
+
+	def test_invalid_confirmation_link_does_not_activate_the_account(self):
+		self.client.post(
+			reverse("signup"),
+			{
+				"first_name": "Adel",
+				"last_name": "Khaldoun",
+				"email": "visitor@example.com",
+				"password1": "secure-test-password",
+				"password2": "secure-test-password",
+			},
+		)
+
+		response = self.client.get(reverse("signup_confirm", args=["lien-invalide"]), follow=True)
+
+		self.assertRedirects(response, reverse("signup"))
+		self.assertContains(response, "Ce lien de confirmation est invalide ou a expiré.")
+		self.assertFalse(User.objects.get(email="visitor@example.com").is_active)
+
+	def test_unconfirmed_account_cannot_log_in(self):
+		self.client.post(
+			reverse("signup"),
+			{
+				"first_name": "Adel",
+				"last_name": "Khaldoun",
+				"email": "visitor@example.com",
+				"password1": "secure-test-password",
+				"password2": "secure-test-password",
+			},
+		)
+
+		response = self.client.post(
+			reverse("login"),
+			{"username": "visitor@example.com", "password": "secure-test-password"},
+		)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertContains(response, "Confirmez votre adresse e-mail avant de vous connecter.")
+		self.assertNotIn("_auth_user_id", self.client.session)
 
 	def test_profile_requires_authentication(self):
 		response = self.client.get(reverse("profile"))
@@ -84,6 +160,11 @@ class LoginRedirectTests(TestCase):
 			email="visitor@example.com",
 			password=self.password,
 		)
+
+	def test_login_form_uses_aligned_field_layout(self):
+		response = self.client.get(reverse("login"))
+
+		self.assertContains(response, 'class="account-form"')
 
 	def test_member_login_redirects_to_products(self):
 		response = self.client.post(
@@ -119,6 +200,11 @@ class ProfileTests(TestCase):
             last_name="Nom",
         )
         self.client.force_login(self.user)
+
+    def test_profile_form_uses_aligned_field_layout(self):
+        response = self.client.get(reverse("profile"))
+
+        self.assertContains(response, 'class="account-form"')
 
     def test_user_can_update_first_name_and_last_name(self):
         response = self.client.post(

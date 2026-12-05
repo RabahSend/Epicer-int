@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from orders.forms import DistributionForm
@@ -29,6 +30,7 @@ from orders.sumup import (
 )
 from orders.models import Distribution, Order
 from catalog.models import Product
+from notifications.services import send_distribution_reminder
 
 
 @login_required
@@ -350,6 +352,28 @@ def distribution_close(request, distribution_id):
 	distribution = get_object_or_404(Distribution, pk=distribution_id)
 	close_distribution(distribution)
 	messages.success(request, "La distribution est fermée.")
+	return redirect("distributions")
+
+
+@admin_required
+@require_POST
+def distribution_remind(request, distribution_id):
+	distribution = get_object_or_404(Distribution, pk=distribution_id)
+	sent = send_distribution_reminder(distribution)
+	when = timezone.localtime(distribution.starts_at).strftime("%d/%m/%Y %H:%M")
+	count = len(sent)
+	if count == 0:
+		messages.warning(
+			request,
+			f"Aucun rappel envoyé pour la distribution du {when} : aucune commande non annulée.",
+		)
+	elif count == 1:
+		messages.success(request, f"Rappel envoyé à 1 membre pour la distribution du {when}.")
+	else:
+		messages.success(
+			request,
+			f"Rappel envoyé à {count} membres pour la distribution du {when}.",
+		)
 	return redirect("distributions")
 
 

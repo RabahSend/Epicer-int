@@ -1,4 +1,5 @@
 import os
+import re
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -6,11 +7,13 @@ from unittest.mock import patch
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.core import mail
 from django.test import tag
 from django.urls import reverse
 from django.utils import timezone
 
 from catalog.models import Category, Product
+from notifications.models import Notification
 from orders.models import Distribution, Order, OrderItem, Payment
 from users.models import User
 
@@ -33,6 +36,7 @@ class EndToEndTests(StaticLiveServerTestCase):
 		super().tearDownClass()
 
 	def setUp(self):
+		mail.outbox.clear()
 		self.page = self.browser.new_page()
 
 	def tearDown(self):
@@ -106,15 +110,29 @@ class EndToEndTests(StaticLiveServerTestCase):
 		self.page.locator("#id_password2").fill("secure-test-password")
 		self.page.get_by_role("button", name="Créer mon compte").click()
 
-		self.expect(self.page.get_by_role("heading", name="Mon compte")).to_be_visible()
+		self.expect(self.page.get_by_role("heading", name="Confirmez votre adresse")).to_be_visible()
 		self.expect(self.page.get_by_text("ada@example.com")).to_be_visible()
+		user = User.objects.get(email="ada@example.com")
+		self.assertFalse(user.is_active)
+		self.assertFalse(user.is_member)
+		self.assertEqual(len(mail.outbox), 1)
+		self.assertEqual(mail.outbox[0].to, ["ada@example.com"])
+		self.assertEqual(mail.outbox[0].subject, "Confirmez votre compte Épicer'INT")
+		link = re.search(r"https?://\S+", mail.outbox[0].body).group(0)
+
+		self.page.goto(link)
+		self.expect(self.page.get_by_text("Votre adresse e-mail est confirmée.")).to_be_visible()
+		user.refresh_from_db()
+		self.assertTrue(user.is_active)
+
+		self.page.locator("#id_username").fill("ada@example.com")
+		self.page.locator("#id_password").fill("secure-test-password")
+		self.page.get_by_role("button", name="Se connecter").click()
+		self.goto("profile")
+		self.expect(self.page.get_by_role("heading", name="Mon compte")).to_be_visible()
 		self.expect(self.page.get_by_text("En attente de validation")).to_be_visible()
 		nav = self.page.get_by_role("navigation", name="Navigation principale")
 		self.expect(nav.get_by_role("link", name="Mon panier")).to_have_count(0)
-
-		user = User.objects.get(email="ada@example.com")
-		self.assertFalse(user.is_member)
-		self.assertEqual(user.username, "ada@example.com")
 
 	def test_member_adds_product_within_stock_and_places_order(self):
 		category = Category.objects.create(name="Féculents")
@@ -434,6 +452,15 @@ class EndToEndTests(StaticLiveServerTestCase):
 		self.assertEqual(order.status, Order.Status.CANCELLED)
 		self.assertEqual(order.payment.status, Payment.Status.REFUNDED)
 		self.assertEqual(order.payment.external_id, "tx-1")
+		self.assertEqual(len(mail.outbox), 1)
+		self.assertEqual(mail.outbox[0].to, [member.email])
+		self.assertEqual(mail.outbox[0].subject, f"Paiement remboursé : commande n°{order.pk}")
+		self.assertIn("5.00 €", mail.outbox[0].body)
+		refunded = Notification.objects.get()
+		self.assertEqual(refunded.user, member)
+		self.assertEqual(refunded.event, Notification.Event.PAYMENT_REFUNDED)
+		self.assertEqual(refunded.channel, Notification.Channel.EMAIL)
+		self.assertIsNotNone(refunded.sent_at)
 		self.assertEqual(product.stock, 5)
 		self.assertEqual(other.stock, 5)
 
@@ -481,6 +508,8 @@ class EndToEndTests(StaticLiveServerTestCase):
 		self.assertEqual(order.status, Order.Status.PAID)
 		self.assertEqual(order.payment.status, Payment.Status.FAILED)
 		self.assertEqual(product.stock, 3)
+		self.assertEqual(len(mail.outbox), 0)
+		self.assertEqual(Notification.objects.count(), 0)
 
 	def test_member_confirms_cancellation_of_a_pending_order(self):
 		category = Category.objects.create(name="Féculents")
@@ -523,3 +552,11 @@ class EndToEndTests(StaticLiveServerTestCase):
 		product.refresh_from_db()
 		self.assertEqual(order.status, Order.Status.CANCELLED)
 		self.assertEqual(product.stock, 4)
+		self.assertEqual(len(mail.outbox), 1)
+		self.assertEqual(mail.outbox[0].to, [member.email])
+		self.assertEqual(mail.outbox[0].subject, f"Commande n°{order.pk} annulée")
+		cancelled = Notification.objects.get()
+		self.assertEqual(cancelled.user, member)
+		self.assertEqual(cancelled.event, Notification.Event.ORDER_CANCELLED)
+		self.assertEqual(cancelled.channel, Notification.Channel.EMAIL)
+		self.assertIsNotNone(cancelled.sent_at)

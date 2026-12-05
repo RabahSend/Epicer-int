@@ -1,5 +1,6 @@
 from django import forms
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.core.exceptions import ValidationError
 from django.utils.html import format_html, format_html_join
 
 from .models import User
@@ -31,7 +32,17 @@ class SignupForm(UserCreationForm):
 
     def save(self, commit=True):
         self.instance.username = self.cleaned_data["email"]
+        self.instance.is_active = False
         return super().save(commit=commit)
+
+
+class SigninForm(AuthenticationForm):
+    def confirm_login_allowed(self, user):
+        if not user.is_active:
+            raise ValidationError(
+                "Confirmez votre adresse e-mail avant de vous connecter.",
+                code="inactive",
+            )
 
 
 class ProfileForm(forms.ModelForm):
