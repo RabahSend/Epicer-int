@@ -1,5 +1,10 @@
+import json
+
 from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
 from django.shortcuts import render
+from django.views.decorators.http import require_POST
+from push_notifications.models import WebPushDevice
 
 from .models import Notification
 
@@ -14,3 +19,28 @@ def notifications_page(request):
         "notifications/notifications.html",
         {"notifications": notifications},
     )
+
+
+@login_required
+@require_POST
+def subscribe_push(request):
+    try:
+        data = json.loads(request.body)
+        endpoint = data["endpoint"]
+        p256dh = data["keys"]["p256dh"]
+        auth = data["keys"]["auth"]
+    except (json.JSONDecodeError, KeyError):
+        return JsonResponse({"error": "Abonnement invalide."}, status=400)
+
+    WebPushDevice.objects.update_or_create(
+        registration_id=endpoint,
+        defaults={
+            "user": request.user,
+            "p256dh": p256dh,
+            "auth": auth,
+            "browser": "CHROME",
+            "active": True,
+        },
+    )
+
+    return JsonResponse({"subscribed": True})
