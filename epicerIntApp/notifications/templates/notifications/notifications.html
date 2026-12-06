@@ -1,9 +1,24 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Notifications | Épicer'INT{% endblock %}
 
 {% block content %}
   <h1>Notifications</h1>
+
+  <form id="push-form">
+    {% csrf_token %}
+    <button
+      type="button"
+      id="enable-push"
+      data-public-key="{{ webpush_public_key }}"
+      data-subscribe-url="{% url 'subscribe-push' %}"
+    >
+      Activer les notifications
+    </button>
+  </form>
+
+  <p id="push-status"></p>
 
   {% if notifications %}
     {% for notification in notifications %}
@@ -16,4 +31,8 @@
   {% else %}
     <p>Aucune notification pour le moment.</p>
   {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'notifications/js/push-notifications.js' %}"></script>
 {% endblock %}

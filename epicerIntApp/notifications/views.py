@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 from push_notifications.models import WebPushDevice
 
 from .models import Notification
-
+from django.conf import settings
 
 @login_required
 def notifications_page(request):
@@ -17,7 +17,10 @@ def notifications_page(request):
     return render(
         request,
         "notifications/notifications.html",
-        {"notifications": notifications},
+        {
+            "notifications": notifications,
+            "webpush_public_key": settings.WEBPUSH_PUBLIC_KEY,
+        },
     )
 
 
