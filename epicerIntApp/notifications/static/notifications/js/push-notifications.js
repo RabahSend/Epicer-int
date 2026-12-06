@@ -1,6 +1,9 @@
 const pushButton = document.querySelector("#enable-push");
 const pushStatus = document.querySelector("#push-status");
 
+let registration = null;
+let subscription = null;
+
 function urlBase64ToUint8Array(base64String) {
   const padding = "=".repeat((4 - base64String.length % 4) % 4);
   const base64 = (base64String + padding)
@@ -17,56 +20,99 @@ function urlBase64ToUint8Array(base64String) {
   return output;
 }
 
-if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+function updateButton() {
+  pushButton.disabled = false;
+  pushButton.textContent = subscription
+    ? "Désactiver les notifications"
+    : "Activer les notifications";
+}
+
+async function postJson(url, data) {
+  const csrfToken = document.querySelector(
+    "[name=csrfmiddlewaretoken]"
+  ).value;
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken,
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    throw new Error("La demande a échoué.");
+  }
+}
+
+async function initializePush() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    pushButton.disabled = true;
+    pushStatus.textContent = "Les notifications ne sont pas disponibles.";
+    return;
+  }
+
   pushButton.disabled = true;
-  pushStatus.textContent = "Les notifications ne sont pas disponibles.";
+
+  try {
+    registration = await navigator.serviceWorker.register(
+      "/service-worker.js"
+    );
+    subscription = await registration.pushManager.getSubscription();
+
+    if (subscription) {
+      pushStatus.textContent = "Les notifications sont activées.";
+    }
+
+    updateButton();
+  } catch (error) {
+    pushStatus.textContent = "Impossible de charger les notifications.";
+    console.error(error);
+  }
 }
 
 pushButton.addEventListener("click", async () => {
+  pushButton.disabled = true;
+
   try {
+    if (subscription) {
+      await postJson(pushButton.dataset.unsubscribeUrl, {
+        endpoint: subscription.endpoint,
+      });
+
+      await subscription.unsubscribe();
+      subscription = null;
+
+      pushStatus.textContent = "Les notifications sont désactivées.";
+      updateButton();
+      return;
+    }
+
     const permission = await Notification.requestPermission();
 
     if (permission !== "granted") {
       pushStatus.textContent = "Les notifications n'ont pas été autorisées.";
+      updateButton();
       return;
     }
 
-    const registration = await navigator.serviceWorker.register(
-      "/service-worker.js"
-    );
-
-    let subscription = await registration.pushManager.getSubscription();
-
-    if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(
-          pushButton.dataset.publicKey
-        ),
-      });
-    }
-
-    const csrfToken = document.querySelector(
-      "[name=csrfmiddlewaretoken]"
-    ).value;
-
-    const response = await fetch(pushButton.dataset.subscribeUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRFToken": csrfToken,
-      },
-      body: JSON.stringify(subscription),
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(
+        pushButton.dataset.publicKey
+      ),
     });
 
-    if (!response.ok) {
-      throw new Error("L'abonnement n'a pas été enregistré.");
-    }
+    await postJson(pushButton.dataset.subscribeUrl, subscription);
 
-    pushButton.disabled = true;
     pushStatus.textContent = "Les notifications sont activées.";
+    updateButton();
   } catch (error) {
-    pushStatus.textContent = "Impossible d'activer les notifications.";
+    pushStatus.textContent = "Impossible de modifier les notifications.";
+    updateButton();
     console.error(error);
   }
 });
+
+initializePush();
