@@ -21,17 +21,21 @@
 
   <p id="push-status"></p>
 
-  {% if notifications %}
-    {% for notification in notifications %}
-      <article>
-        <h2>{{ notification.title }}</h2>
-        <p>{{ notification.message|linebreaksbr }}</p>
-        <small>{{ notification.created_at|date:"d/m/Y H:i" }}</small>
-      </article>
-    {% endfor %}
-  {% else %}
-    <p>Aucune notification pour le moment.</p>
-  {% endif %}
+  <section id="notifications-list">
+    {% if notifications %}
+      {% for notification in notifications %}
+        <article>
+          <h2>{{ notification.title }}</h2>
+          <p>{{ notification.message|linebreaksbr }}</p>
+          <small>{{ notification.created_at|date:"d/m/Y H:i" }}</small>
+        </article>
+      {% endfor %}
+    {% else %}
+      <p id="empty-notifications">
+        Aucune notification pour le moment.
+      </p>
+    {% endif %}
+  </section>
 {% endblock %}
 
 {% block scripts %}
