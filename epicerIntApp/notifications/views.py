@@ -47,3 +47,18 @@ def subscribe_push(request):
     )
 
     return JsonResponse({"subscribed": True})
+
+@login_required
+@require_POST
+def unsubscribe_push(request):
+    try:
+        endpoint = json.loads(request.body)["endpoint"]
+    except (json.JSONDecodeError, KeyError):
+        return JsonResponse({"error": "Abonnement invalide."}, status=400)
+
+    WebPushDevice.objects.filter(
+        user=request.user,
+        registration_id=endpoint,
+    ).delete()
+
+    return JsonResponse({"subscribed": False})
