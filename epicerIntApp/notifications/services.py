@@ -1,3 +1,6 @@
+import json
+
+from push_notifications.models import WebPushDevice
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.conf import settings
@@ -29,6 +32,21 @@ def send_in_app_notification(*, user, event, title, message):
 
     notification.sent_at = timezone.now()
     notification.save(update_fields=["sent_at"])
+    payload = json.dumps(
+        {
+            "title": title,
+            "message": message,
+            "url": "/notifications/",
+        }
+    )
+
+    devices = WebPushDevice.objects.filter(
+        user=user,
+        active=True,
+    )
+
+    for device in devices:
+        device.send_message(payload)
 
     return notification
 

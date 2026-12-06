@@ -1,10 +1,14 @@
 import json
+from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from push_notifications.models import WebPushDevice
 
 from users.models import User
+
+from .models import Notification
+from .services import send_in_app_notification
 
 
 class PushSubscriptionTests(TestCase):
@@ -22,6 +26,37 @@ class PushSubscriptionTests(TestCase):
                 "auth": "auth-key",
             },
         }
+    @override_settings(
+        CHANNEL_LAYERS={
+            "default": {
+                "BACKEND": "channels.layers.InMemoryChannelLayer",
+            }
+        }
+    )
+    @patch("notifications.services.WebPushDevice.send_message")
+    def test_in_app_notification_is_also_sent_as_push(self, send_message):
+        WebPushDevice.objects.create(
+            user=self.user,
+            registration_id=self.subscription["endpoint"],
+            p256dh="public-key",
+            auth="auth-key",
+            browser="CHROME",
+            active=True,
+        )
+
+        send_in_app_notification(
+            user=self.user,
+            event=Notification.Event.PRODUCT_UPDATED,
+            title="Article modifié",
+            message="Le produit Riz a été modifié.",
+        )
+
+        send_message.assert_called_once()
+
+        payload = json.loads(send_message.call_args.args[0])
+        self.assertEqual(payload["title"], "Article modifié")
+        self.assertEqual(payload["message"], "Le produit Riz a été modifié.")
+        self.assertEqual(payload["url"], "/notifications/")
 
     def test_connected_user_can_save_push_subscription(self):
         self.client.force_login(self.user)
