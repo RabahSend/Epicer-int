@@ -19,7 +19,7 @@ Les e-mails envoyés par l'application sont lisibles sur [http://localhost:8025]
 
 ## Comptes par défaut
 
-Au démarrage local, Docker crée les données de démonstration si elles n'existent pas encore : catégories, produits en stock, un cotisant et une distribution active. Ce chargement ne part que si `SEED_DEMO=1` (déjà le cas dans `docker-compose.yml`). Pour un déploiement, laisser cette variable vide.
+Au démarrage, Docker crée le compte administrateur. Les données de démonstration (catégories, produits en stock, un cotisant déjà membre et une distribution active) ne sont chargées que si `SEED_DEMO=1`, déjà le cas dans `docker-compose.yml`. Pour un déploiement, laisser cette variable vide.
 
 - **Admin :** `admin@epicerint.local` / `projetinfo1A`
 - **Cotisant :** `membre@epicerint.local` / `projetinfo1A`
@@ -47,7 +47,7 @@ docker compose --profile e2e run --rm --build e2e
 ## Règles d'accès
 
 - Les visiteurs peuvent consulter les produits actifs et leur disponibilité.
-- La création d'un compte ne valide pas une cotisation et ne donne pas accès au panier.
+- L'inscription envoie un e-mail de confirmation. Tant que le lien n'est pas ouvert, la connexion est refusée. Créer un compte ne valide pas la cotisation et n'ouvre pas le panier.
 - Après cotisation auprès de l'association, un administrateur active le champ « cotisation active » du compte dans l'administration Django. Seuls les membres actifs peuvent ajouter des produits au panier, dans la limite du stock.
 - Un membre actif commande depuis son panier, puis paie. Sans clés SumUp, le paiement se fait sur une page du site. Avec les clés, SumUp prend le relais.
 - Dans l'administration, une commande payée peut être marquée prête, puis récupérée.
