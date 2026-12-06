@@ -7,3 +7,4 @@ pyparsing<3
 sqlparse==0.6.0
 channels[daphne]==4.3.2
 channels-redis==4.3.0
+django-push-notifications[wp]==3.3.0
