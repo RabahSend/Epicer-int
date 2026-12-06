@@ -200,3 +200,14 @@ SUMUP_API_KEY = os.environ.get("SUMUP_API_KEY", "")
 SUMUP_MERCHANT_CODE = os.environ.get("SUMUP_MERCHANT_CODE", "")
 SUMUP_CURRENCY = os.environ.get("SUMUP_CURRENCY", "EUR")
 SUMUP_API_BASE_URL = os.environ.get("SUMUP_API_BASE_URL", "https://api.sumup.com")
+
+WEBPUSH_PUBLIC_KEY = (
+    "BCbjtDdKxTYsvNeBG7m6XH38orc4IY10TTBMPwFj1dAXAM4ASGTleMcnzbwDTRBWhZqNSkzeNC7lGWCcF13_TMk"
+)
+
+PUSH_NOTIFICATIONS_SETTINGS = {
+    "WP_PRIVATE_KEY": str(CONFIG_DIR / "private_key.pem"),
+    "WP_CLAIMS": {
+        "sub": "mailto:admin@epicerint.local",
+    },
+}
