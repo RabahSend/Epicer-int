@@ -1,3 +1,5 @@
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
 from django.conf import settings
 from django.core.mail import EmailMessage
 from django.utils import timezone
@@ -6,18 +8,59 @@ from notifications.models import Notification
 from orders.models import Order
 from users.models import User
 
-
-def notify_product_updated(product):
-    """E-mail les cotisants actifs lorsqu'un administrateur modifie un produit actif."""
-    if not product.is_active:
-        return []
-    return _email_users(
-        members_with_active_subscription(),
-        Notification.Event.PRODUCT_UPDATED,
-        _clip(f"Article modifié : {product.name}"),
-        _product_message("Un article du catalogue Epicer'INT a été modifié.", product),
+def send_in_app_notification(*, user, event, title, message):
+    notification = Notification.objects.create(
+        user=user,
+        event=event,
+        channel=Notification.Channel.IN_APP,
+        title=title,
+        message=message,
     )
 
+    channel_layer = get_channel_layer()
+    async_to_sync(channel_layer.group_send)(
+        f"notifications_{user.pk}",
+        {
+            "type": "notification.message",
+            "title": title,
+            "message": message,
+        },
+    )
+
+    notification.sent_at = timezone.now()
+    notification.save(update_fields=["sent_at"])
+
+    return notification
+
+def notify_product_updated(product):
+    """Notifie les cotisants lorsqu'un administrateur modifie un produit actif."""
+    if not product.is_active:
+        return []
+
+    users = list(members_with_active_subscription())
+    event = Notification.Event.PRODUCT_UPDATED
+    title = _clip(f"Article modifié : {product.name}")
+    message = _product_message(
+        "Un article du catalogue Epicer'INT a été modifié.",
+        product,
+    )
+
+    email_notifications = _email_users(
+        users,
+        event,
+        title,
+        message,
+    )
+
+    for user in users:
+        send_in_app_notification(
+            user=user,
+            event=event,
+            title=title,
+            message=message,
+        )
+
+    return email_notifications
 
 def send_distribution_reminder(distribution):
     """E-mail le rappel aux membres qui ont une commande non annulée."""
