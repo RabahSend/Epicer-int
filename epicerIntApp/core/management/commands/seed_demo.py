@@ -1,9 +1,8 @@
 from datetime import timedelta
 
+from catalog.models import Category, Product
 from django.core.management.base import BaseCommand
 from django.utils import timezone
-
-from catalog.models import Category, Product
 from orders.models import Distribution
 from users.models import User
 
