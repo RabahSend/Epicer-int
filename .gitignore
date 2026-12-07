@@ -6,3 +6,5 @@ __pycache__/
 venv/
 epicerIntApp/media/
 epicerIntApp/staticfiles/
+epicerIntApp/config/private_key.pem
+epicerIntApp/config/public_key.pem

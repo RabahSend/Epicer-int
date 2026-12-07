@@ -50,6 +50,7 @@ CSRF_TRUSTED_ORIGINS = [
 
 INSTALLED_APPS = [
     'daphne',
+    'push_notifications',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -98,14 +99,17 @@ WSGI_APPLICATION = 'config.wsgi.application'
 ASGI_APPLICATION = 'config.asgi.application'
 
 CHANNEL_LAYERS = {
-    'default': {
-        'BACKEND': 'channels_redis.core.RedisChannelLayer',
-        'CONFIG': {
-            'hosts': [
-                os.environ.get(
-                    'REDIS_URL',
-                    'redis://127.0.0.1:6379/0',
-                )
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {
+            "hosts": [
+                {
+                    "address": os.environ.get(
+                        "REDIS_URL",
+                        "redis://127.0.0.1:6379/0",
+                    ),
+                    "socket_timeout": None,
+                }
             ],
         },
     },
@@ -199,3 +203,19 @@ SUMUP_API_KEY = os.environ.get("SUMUP_API_KEY", "")
 SUMUP_MERCHANT_CODE = os.environ.get("SUMUP_MERCHANT_CODE", "")
 SUMUP_CURRENCY = os.environ.get("SUMUP_CURRENCY", "EUR")
 SUMUP_API_BASE_URL = os.environ.get("SUMUP_API_BASE_URL", "https://api.sumup.com")
+
+VAPID_DIR = BASE_DIR / "vapid"
+VAPID_PUBLIC_KEY_FILE = VAPID_DIR / "application_server_key.txt"
+
+WEBPUSH_PUBLIC_KEY = (
+    VAPID_PUBLIC_KEY_FILE.read_text(encoding="utf-8").strip()
+    if VAPID_PUBLIC_KEY_FILE.exists()
+    else ""
+)
+
+PUSH_NOTIFICATIONS_SETTINGS = {
+    "WP_PRIVATE_KEY": str(VAPID_DIR / "private_key.pem"),
+    "WP_CLAIMS": {
+        "sub": "mailto:admin@epicerint.local",
+    },
+}

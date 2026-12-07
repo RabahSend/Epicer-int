@@ -1,6 +1,29 @@
 #!/bin/sh
 set -e
+VAPID_DIR="/app/vapid"
 
+mkdir -p "$VAPID_DIR"
+
+if [ ! -f "$VAPID_DIR/private_key.pem" ]; then
+    echo "Generating VAPID keys..."
+
+    (
+        cd "$VAPID_DIR"
+        vapid --gen
+    )
+fi
+
+if [ ! -s "$VAPID_DIR/application_server_key.txt" ]; then
+    (
+        cd "$VAPID_DIR"
+        vapid --applicationServerKey |
+            sed -n 's/^Application Server Key = //p' \
+            > application_server_key.txt
+    )
+fi
+
+test -s "$VAPID_DIR/private_key.pem"
+test -s "$VAPID_DIR/application_server_key.txt"
 echo "Waiting for PostgreSQL..."
 python - <<'PY'
 import os

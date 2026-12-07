@@ -1,19 +1,43 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Notifications | Épicer'INT{% endblock %}
 
 {% block content %}
   <h1>Notifications</h1>
 
-  {% if notifications %}
-    {% for notification in notifications %}
-      <article>
-        <h2>{{ notification.title }}</h2>
-        <p>{{ notification.message|linebreaksbr }}</p>
-        <small>{{ notification.created_at|date:"d/m/Y H:i" }}</small>
-      </article>
-    {% endfor %}
-  {% else %}
-    <p>Aucune notification pour le moment.</p>
-  {% endif %}
+  <form id="push-form">
+    {% csrf_token %}
+    <button
+      type="button"
+      id="enable-push"
+      data-public-key="{{ webpush_public_key }}"
+      data-subscribe-url="{% url 'subscribe-push' %}"
+      data-unsubscribe-url="{% url 'unsubscribe-push' %}"
+    >
+      Activer les notifications
+    </button>
+  </form>
+
+  <p id="push-status"></p>
+
+  <section id="notifications-list">
+    {% if notifications %}
+      {% for notification in notifications %}
+        <article>
+          <h2>{{ notification.title }}</h2>
+          <p>{{ notification.message|linebreaksbr }}</p>
+          <small>{{ notification.created_at|date:"d/m/Y H:i" }}</small>
+        </article>
+      {% endfor %}
+    {% else %}
+      <p id="empty-notifications">
+        Aucune notification pour le moment.
+      </p>
+    {% endif %}
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'notifications/js/push-notifications.js' %}"></script>
 {% endblock %}
