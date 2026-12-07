@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from django.core import mail
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -14,7 +14,11 @@ from orders.models import Distribution, Order, Payment
 from orders.services import cancel_order, create_order_from_cart, refund_order_payment
 from users.models import User
 
-
+@override_settings(
+    CHANNEL_LAYERS={
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+    }
+)
 class EmailNotificationTests(TestCase):
     def setUp(self):
         self.category = Category.objects.create(name="Féculents")
@@ -75,10 +79,23 @@ class EmailNotificationTests(TestCase):
 
         self.assertRedirects(response, reverse("admin:catalog_product_changelist"))
         notifications = Notification.objects.all()
-        self.assertEqual(notifications.count(), 2)
-        self.assertEqual(notifications[0].event, Notification.Event.PRODUCT_UPDATED)
-        self.assertEqual(notifications[0].channel, Notification.Channel.EMAIL)
-        self.assertIsNotNone(notifications[0].sent_at)
+        self.assertEqual(notifications.count(), 4)
+        self.assertEqual(
+            notifications.filter(channel=Notification.Channel.EMAIL).count(),
+            2,
+        )
+        self.assertEqual(
+            notifications.filter(channel=Notification.Channel.IN_APP).count(),
+            2,
+        )
+        email_notification = notifications.filter(
+            channel=Notification.Channel.EMAIL
+        ).first()
+        self.assertEqual(
+            email_notification.event,
+            Notification.Event.PRODUCT_UPDATED,
+        )
+        self.assertIsNotNone(email_notification.sent_at)
         self.assertEqual(mail.outbox[0].subject, "Article modifié : Riz complet")
         self.assertIn("3.00 €", mail.outbox[0].body)
 
@@ -124,10 +141,10 @@ class EmailNotificationTests(TestCase):
         self.assertRedirects(response, reverse("admin:catalog_product_changelist"))
         product.refresh_from_db()
         self.assertEqual(product.stock, 9)
-        self.assertEqual(Notification.objects.count(), 3)
+        self.assertEqual(Notification.objects.count(), 5)
         self.assertEqual(
             Notification.objects.filter(event=Notification.Event.PRODUCT_UPDATED).count(),
-            2,
+            4,
         )
 
     def test_refund_restocks_and_emails_the_buyer(self):
@@ -222,7 +239,7 @@ class EmailNotificationTests(TestCase):
         )
 
         self.assertRedirects(response, reverse("admin:catalog_product_changelist"))
-        self.assertEqual(Notification.objects.count(), 2)
+        self.assertEqual(Notification.objects.count(), 4)
         self.assertEqual(
             Notification.objects.first().event,
             Notification.Event.PRODUCT_UPDATED,
@@ -249,7 +266,7 @@ class EmailNotificationTests(TestCase):
         added = import_products_from_json(json.dumps([self.json_product(is_active=True)]))
 
         self.assertEqual(added, {"created": 0, "updated": 1})
-        self.assertEqual(Notification.objects.count(), 2)
+        self.assertEqual(Notification.objects.count(), 4)
         self.assertEqual(
             Notification.objects.first().event,
             Notification.Event.PRODUCT_UPDATED,
