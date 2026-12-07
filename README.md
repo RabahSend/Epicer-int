@@ -65,6 +65,7 @@ docker compose --profile e2e run --rm --build e2e
 - [x] Paiement en ligne
 - [x] Organisation du retrait des commandes lors des distributions
 - [x] Notifications aux utilisateurs par e-mail
+- [x] Notifications dans le navigateur et notifications push
 - [ ] Tableau de bord administrateur (optionnel)
 
 ## Modèle de données
