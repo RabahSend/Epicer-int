@@ -1,10 +1,13 @@
 import json
+import sys
+import threading
 
 from push_notifications.models import WebPushDevice
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.conf import settings
 from django.core.mail import EmailMessage
+from django.db import close_old_connections, connections, transaction
 from django.utils import timezone
 
 from notifications.models import Notification
@@ -51,12 +54,46 @@ def send_in_app_notification(*, user, event, title, message):
     return notification
 
 def notify_product_updated(product):
-    """Envoie un e-mail et une notification aux cotisants actifs
-    lorsqu'un administrateur modifie un produit actif.
+    """Prépare l'envoi aux cotisants actifs après l'enregistrement du produit.
+
+    L'envoi part dans un thread une fois la transaction validée, pour que
+    la page d'administration revienne sans attendre les e-mails.
+    Les tests restent dans la requête afin de pouvoir vérifier les envois.
     """
-    if not product.is_active:
+    if not product.is_active or product.pk is None:
         return []
 
+    if "test" in sys.argv:
+        return _deliver_product_update(product)
+
+    product_id = product.pk
+    transaction.on_commit(
+        lambda: threading.Thread(
+            target=_deliver_product_update_by_id,
+            args=(product_id,),
+            name=f"notify-product-{product_id}",
+            daemon=True,
+        ).start()
+    )
+    return []
+
+
+def _deliver_product_update_by_id(product_id):
+    close_old_connections()
+    try:
+        from catalog.models import Product
+
+        try:
+            product = Product.objects.select_related("category").get(pk=product_id)
+        except Product.DoesNotExist:
+            return
+        if product.is_active:
+            _deliver_product_update(product)
+    finally:
+        connections.close_all()
+
+
+def _deliver_product_update(product):
     users = list(members_with_active_subscription())
     event = Notification.Event.PRODUCT_UPDATED
     title = _clip(f"Article modifié : {product.name}")
