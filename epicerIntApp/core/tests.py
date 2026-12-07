@@ -20,6 +20,7 @@ class HomePageTests(TestCase):
 		self.assertContains(response, "fruits et légumes frais")
 		self.assertContains(response, "Venez nous rencontrer")
 		self.assertContains(response, "Découvrir les produits")
+		self.assertContains(response, "/static/core/favicon/favicon.ico")
 		self.assertNotContains(response, "2 €")
 
 	def test_homepage_says_when_no_distribution_is_open(self):
@@ -137,6 +138,7 @@ class ErrorPageTests(TestCase):
 		self.assertEqual(response.status_code, 404)
 		self.assertContains(response, "Cette page est introuvable", status_code=404)
 		self.assertContains(response, 'href="/"', status_code=404)
+		self.assertContains(response, "/static/core/favicon/favicon.ico", status_code=404)
 
 	def test_server_error_page_links_back_to_home(self):
 		request = RequestFactory().get("/")
@@ -145,3 +147,4 @@ class ErrorPageTests(TestCase):
 		self.assertEqual(response.status_code, 500)
 		self.assertContains(response, "Une erreur est survenue", status_code=500)
 		self.assertContains(response, 'href="/"', status_code=500)
+		self.assertContains(response, "/static/core/favicon/favicon.ico", status_code=500)
