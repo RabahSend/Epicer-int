@@ -51,7 +51,9 @@ def send_in_app_notification(*, user, event, title, message):
     return notification
 
 def notify_product_updated(product):
-    """Notifie les cotisants lorsqu'un administrateur modifie un produit actif."""
+    """Envoie un e-mail et une notification aux cotisants actifs
+    lorsqu'un administrateur modifie un produit actif.
+    """
     if not product.is_active:
         return []
 

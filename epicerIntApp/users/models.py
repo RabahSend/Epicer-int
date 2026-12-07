@@ -1,4 +1,5 @@
-from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
+from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.db import models
 
 
@@ -7,12 +8,15 @@ class UserManager(DjangoUserManager):
 
     def _create_user(self, email, password, **extra_fields):
         if not email:
-            raise ValueError("L'email est requis.")
+            raise ValueError("An email is required.")
         email = self.normalize_email(email)
         extra_fields.setdefault("username", email)
-        return super()._create_user(extra_fields["username"], email, password, **{
-            key: value for key, value in extra_fields.items() if key != "username"
-        })
+        return super()._create_user(
+            extra_fields["username"],
+            email,
+            password,
+            **{key: value for key, value in extra_fields.items() if key != "username"}
+        )
 
     def create_user(self, email, password=None, **extra_fields):
         extra_fields.setdefault("is_staff", False)
@@ -23,9 +27,9 @@ class UserManager(DjangoUserManager):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
         if extra_fields.get("is_staff") is not True:
-            raise ValueError("Le superutilisateur doit avoir is_staff=True.")
+            raise ValueError("Superuser must have is_staff=True.")
         if extra_fields.get("is_superuser") is not True:
-            raise ValueError("Le superutilisateur doit avoir is_superuser=True.")
+            raise ValueError("Superuser must have is_superuser=True.")
         return self._create_user(email, password, **extra_fields)
 
 

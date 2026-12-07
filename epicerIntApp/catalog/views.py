@@ -8,9 +8,9 @@ class ProductsPage(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["categories"] = Category.objects.filter(
-            products__is_active=True
-        ).distinct().prefetch_related(
-            "products"
+        context["categories"] = (
+            Category.objects.filter(products__is_active=True)
+            .distinct()
+            .prefetch_related("products")
         )
         return context

@@ -1,13 +1,47 @@
+import re
+
 from django.core import mail
+from django.core.signing import TimestampSigner
 from django.test import TestCase
 from django.urls import reverse
 
-from users.services import confirmation_token
+from users.services import SIGNUP_SALT
 
 from .models import User
 
 
+def confirmation_token_from_email(message):
+	match = re.search(r"/inscription/confirmer/([^/\s]+)", message.body)
+	if match is None:
+		raise AssertionError(message.body)
+	return match.group(1)
+
+
 class SignupTests(TestCase):
+	def test_signup_password_help_text_is_in_french(self):
+		response = self.client.get(reverse("signup"))
+
+		self.assertContains(
+			response,
+			"Votre mot de passe ne peut pas trop ressembler à vos autres informations personnelles.",
+		)
+		self.assertContains(
+			response,
+			"Votre mot de passe doit contenir au minimum 8 caractères.",
+		)
+		self.assertContains(
+			response,
+			"Votre mot de passe ne peut pas être un mot de passe couramment utilisé.",
+		)
+		self.assertContains(
+			response,
+			"Votre mot de passe ne peut pas être entièrement numérique.",
+		)
+		self.assertContains(
+			response,
+			"Saisissez à nouveau le même mot de passe pour vérification.",
+		)
+
 	def test_signup_form_uses_aligned_field_layout(self):
 		response = self.client.get(reverse("signup"))
 
@@ -35,7 +69,9 @@ class SignupTests(TestCase):
 		self.assertFalse(user.is_active)
 		self.assertEqual(len(mail.outbox), 1)
 		self.assertEqual(mail.outbox[0].to, ["visitor@example.com"])
-		self.assertIn(reverse("signup_confirm", args=[confirmation_token(user)]), mail.outbox[0].body)
+		token = confirmation_token_from_email(mail.outbox[0])
+		self.assertEqual(TimestampSigner(salt=SIGNUP_SALT).unsign(token), str(user.pk))
+		self.assertIn(reverse("signup_confirm", args=[token]), mail.outbox[0].body)
 
 	def test_signup_allows_creating_multiple_accounts(self):
 		for email in ("first@example.com", "second@example.com"):
@@ -67,9 +103,10 @@ class SignupTests(TestCase):
 			},
 		)
 		user = User.objects.get(email="visitor@example.com")
+		token = confirmation_token_from_email(mail.outbox[0])
 
 		response = self.client.get(
-			reverse("signup_confirm", args=[confirmation_token(user)]),
+			reverse("signup_confirm", args=[token]),
 			follow=True,
 		)
 

@@ -68,6 +68,16 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - uses: actions/checkout@v4
 
@@ -93,3 +103,13 @@ jobs:
           POSTGRES_DB: epicerint
           POSTGRES_USER: epicerint
           POSTGRES_PASSWORD: epicerint
+          REDIS_URL: redis://127.0.0.1:6379/0
+
+  docker:
+    name: Image Docker
+    needs: [test, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker compose build
