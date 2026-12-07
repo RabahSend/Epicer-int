@@ -88,7 +88,7 @@ class EndToEndTests(StaticLiveServerTestCase):
 
 		self.goto("home")
 		nav = self.page.get_by_role("navigation", name="Navigation principale")
-		self.expect(self.page.get_by_role("heading", name="Des distributions alimentaires pour les étudiants")).to_be_visible()
+		self.expect(self.page.get_by_role("heading", name="Une épicerie solidaire pour les étudiants")).to_be_visible()
 		self.expect(nav.get_by_role("link", name="Produits")).to_be_visible()
 		self.expect(nav.get_by_role("link", name="Connexion")).to_be_visible()
 		self.expect(nav.get_by_role("link", name="Adhérer")).to_be_visible()
