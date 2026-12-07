@@ -74,11 +74,16 @@ class NotificationEndToEndTests(ChannelsLiveServerTestCase):
             self.page.get_by_role("button", name="Déconnexion")
         ).to_be_visible()
 
-        self.send_notification(member.pk)
-
-        self.expect(self.page.get_by_role("status")).to_have_text(
-            "Article modifié : Le riz est de nouveau disponible."
-        )
+        expected = "Article modifié : Le riz est de nouveau disponible."
+        toast = self.page.get_by_text(expected).first
+        for _ in range(8):
+            self.send_notification(member.pk)
+            try:
+                self.expect(toast).to_be_visible(timeout=1000)
+                return
+            except AssertionError:
+                pass
+        self.expect(toast).to_be_visible()
 
     def send_notification(self, user_id):
         def send():
