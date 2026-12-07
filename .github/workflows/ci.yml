@@ -93,3 +93,12 @@ jobs:
           POSTGRES_DB: epicerint
           POSTGRES_USER: epicerint
           POSTGRES_PASSWORD: epicerint
+          
+  docker:
+    name: Image Docker
+    needs: [test, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker compose build
