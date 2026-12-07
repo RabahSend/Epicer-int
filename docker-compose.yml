@@ -29,6 +29,7 @@ services:
       - ./epicerIntApp:/app:z
       - static_data:/app/staticfiles
       - media_data:/app/media
+      - vapid_data:/app/vapid
     environment:
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
@@ -112,3 +113,4 @@ volumes:
   postgres_data:
   static_data:
   media_data:
+  vapid_data:

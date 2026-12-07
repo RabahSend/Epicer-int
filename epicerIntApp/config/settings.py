@@ -204,12 +204,17 @@ SUMUP_MERCHANT_CODE = os.environ.get("SUMUP_MERCHANT_CODE", "")
 SUMUP_CURRENCY = os.environ.get("SUMUP_CURRENCY", "EUR")
 SUMUP_API_BASE_URL = os.environ.get("SUMUP_API_BASE_URL", "https://api.sumup.com")
 
+VAPID_DIR = BASE_DIR / "vapid"
+VAPID_PUBLIC_KEY_FILE = VAPID_DIR / "application_server_key.txt"
+
 WEBPUSH_PUBLIC_KEY = (
-    "BCbjtDdKxTYsvNeBG7m6XH38orc4IY10TTBMPwFj1dAXAM4ASGTleMcnzbwDTRBWhZqNSkzeNC7lGWCcF13_TMk"
+    VAPID_PUBLIC_KEY_FILE.read_text(encoding="utf-8").strip()
+    if VAPID_PUBLIC_KEY_FILE.exists()
+    else ""
 )
 
 PUSH_NOTIFICATIONS_SETTINGS = {
-    "WP_PRIVATE_KEY": str(CONFIG_DIR / "private_key.pem"),
+    "WP_PRIVATE_KEY": str(VAPID_DIR / "private_key.pem"),
     "WP_CLAIMS": {
         "sub": "mailto:admin@epicerint.local",
     },
