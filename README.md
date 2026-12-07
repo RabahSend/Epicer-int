@@ -12,10 +12,14 @@ cd Epicer-int
 sh ./run.sh
 ```
 
+L'application démarre avec `run.sh`. Ce script lance `docker compose up --build`.
+
 L'application est accessible sur [http://localhost:8080](http://localhost:8080).
 
 L'administration est sur [http://localhost:8080/admin/](http://localhost:8080/admin/).
 Les e-mails envoyés par l'application sont lisibles sur [http://localhost:8025](http://localhost:8025).
+
+Au premier démarrage, le conteneur génère les clés VAPID des notifications push et les conserve dans le volume Docker `vapid_data`. Elles ne sont pas dans le dépôt, et elles ne sont pas régénérées ensuite, pour que les abonnements déjà enregistrés restent valides.
 
 ## Comptes par défaut
 

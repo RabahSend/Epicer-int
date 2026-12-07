@@ -5,7 +5,7 @@ VAPID_DIR="/app/vapid"
 mkdir -p "$VAPID_DIR"
 
 if [ ! -f "$VAPID_DIR/private_key.pem" ]; then
-    echo "Génération des clés VAPID..."
+    echo "Generating VAPID keys..."
 
     (
         cd "$VAPID_DIR"
