@@ -3,7 +3,7 @@ from django.db import models
 
 
 class Notification(models.Model):
-    """Notification sent to a member."""
+    """Notification envoyée à un cotisant."""
 
     class Event(models.TextChoices):
         PRODUCT_ADDED = "product_added", "Nouvel article"

@@ -3,7 +3,7 @@ from django.db import models
 
 
 class Distribution(models.Model):
-    """Food distribution session."""
+    """Séance de distribution alimentaire."""
 
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField(null=True, blank=True)
@@ -18,7 +18,7 @@ class Distribution(models.Model):
 
 
 class Order(models.Model):
-    """A member's order for one distribution."""
+    """Commande d'un cotisant pour une distribution."""
 
     class Status(models.TextChoices):
         PENDING = "pending", "En attente de paiement"
@@ -54,7 +54,7 @@ class Order(models.Model):
 
 
 class OrderItem(models.Model):
-    """Order line: one product and its quantity."""
+    """Ligne de commande : un produit et sa quantité."""
 
     order = models.ForeignKey(
         Order,
@@ -82,7 +82,7 @@ class OrderItem(models.Model):
 
 
 class Payment(models.Model):
-    """Payment attached to an order, collected through SumUp."""
+    """Paiement rattaché à une commande, encaissé via SumUp."""
 
     class Status(models.TextChoices):
         PENDING = "pending", "En attente"
