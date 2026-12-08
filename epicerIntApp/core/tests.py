@@ -77,9 +77,7 @@ class SeedDemoTests(TestCase):
 
     def test_seed_demo_is_idempotent(self):
         call_command("seed_demo")
-        images = {
-            product.name: product.image.name for product in Product.objects.all()
-        }
+        images = {product.name: product.image.name for product in Product.objects.all()}
 
         call_command("seed_demo")
 
