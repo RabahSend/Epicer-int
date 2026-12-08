@@ -92,7 +92,7 @@ class NotificationServiceTests(TestCase):
             user=self.user,
             event=Notification.Event.PRODUCT_ADDED,
             title="Nouveau produit",
-            message="Du riz vient d’être ajouté.",
+            message="Du riz vient d'être ajouté.",
         )
 
         event = async_to_sync(channel_layer.receive)(channel_name)
@@ -103,4 +103,4 @@ class NotificationServiceTests(TestCase):
         self.assertIsNotNone(notification.sent_at)
         self.assertEqual(event["type"], "notification.message")
         self.assertEqual(event["title"], "Nouveau produit")
-        self.assertEqual(event["message"], "Du riz vient d’être ajouté.")
+        self.assertEqual(event["message"], "Du riz vient d'être ajouté.")

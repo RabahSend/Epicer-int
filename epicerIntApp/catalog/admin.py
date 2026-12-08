@@ -77,7 +77,7 @@ class ProductAdmin(admin.ModelAdmin):
             if uploaded_file is None:
                 context["errors"] = ["Sélectionnez un fichier JSON à importer."]
             elif not uploaded_file.name.lower().endswith(".json"):
-                context["errors"] = ["Le fichier doit avoir l’extension .json."]
+                context["errors"] = ["Le fichier doit avoir l'extension .json."]
             else:
                 try:
                     content = uploaded_file.read().decode("utf-8-sig")

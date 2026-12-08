@@ -1,4 +1,4 @@
-# Séance 4 : Installation de l’environnement et prise en main de Git
+# Séance 4 : Installation de l'environnement et prise en main de Git
 
 ## Informations sur la séance
 
@@ -8,7 +8,7 @@
 
 ## Objectifs de la séance
 
-Cette réunion avait pour objectif d’aider Adel à préparer son environnement de développement, de lui expliquer le fonctionnement de Git et de commencer le travail sur les premières issues.
+Cette réunion avait pour objectif d'aider Adel à préparer son environnement de développement, de lui expliquer le fonctionnement de Git et de commencer le travail sur les premières issues.
 
 ## Prise en main de Git
 
@@ -16,7 +16,7 @@ Rabah a expliqué à Adel les principales commandes et le fonctionnement génér
 
 Ils ont notamment vu comment :
 
-- récupérer le projet sur l’ordinateur ;
+- récupérer le projet sur l'ordinateur ;
 - consulter les fichiers modifiés ;
 - créer et utiliser une branche ;
 - ajouter des fichiers à un commit ;
@@ -27,17 +27,17 @@ Ils ont notamment vu comment :
 
 Ces explications ont permis à Adel de mieux comprendre le workflow défini pendant la séance précédente.
 
-## Installation de l’environnement
+## Installation de l'environnement
 
-Rabah a accompagné Adel pendant l’installation et la configuration de l’environnement local.
+Rabah a accompagné Adel pendant l'installation et la configuration de l'environnement local.
 
-Ils ont préparé l’environnement virtuel Python, installé les dépendances du projet et vérifié le lancement de l’application Django.
+Ils ont préparé l'environnement virtuel Python, installé les dépendances du projet et vérifié le lancement de l'application Django.
 
 La configuration de PostgreSQL et de sa connexion avec Django a également été examinée. Plusieurs erreurs de connexion ont nécessité de vérifier le pilote `psycopg`, le service PostgreSQL et le fichier de configuration utilisé par le projet.
 
-## Présentation de l’architecture
+## Présentation de l'architecture
 
-Rabah a présenté à Adel l’organisation du projet par domaine métier.
+Rabah a présenté à Adel l'organisation du projet par domaine métier.
 
 Le projet est divisé en plusieurs applications :
 
@@ -55,8 +55,8 @@ Adel et Rabah ont commencé à travailler sur les issues qui leur avaient été 
 
 Le layout général du site et une première page consacrée aux produits ont été ajoutés. Adel a également fusionné la Pull Request liée à la création du layout général.
 
-Cette première interface comprend une page d’accueil, un menu de navigation et une mise en page commune aux différentes pages du site.
+Cette première interface comprend une page d'accueil, un menu de navigation et une mise en page commune aux différentes pages du site.
 
 ## Prochaines étapes
 
-Les prochaines étapes seront de poursuivre l’authentification, de préparer la page des commandes et de continuer à développer chaque fonctionnalité sur une branche dédiée.
+Les prochaines étapes seront de poursuivre l'authentification, de préparer la page des commandes et de continuer à développer chaque fonctionnalité sur une branche dédiée.

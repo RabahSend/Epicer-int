@@ -17,7 +17,7 @@ class HomePageTests(TestCase):
     def test_homepage_introduces_the_association_without_mentioning_price(self):
         response = self.client.get("/")
 
-        self.assertContains(response, "Épicer’INT accompagne")
+        self.assertContains(response, "Épicer'INT accompagne")
         self.assertContains(response, "fruits et légumes frais")
         self.assertContains(response, "Venez nous rencontrer")
         self.assertContains(response, "Découvrir les produits")
@@ -34,7 +34,7 @@ class HomePageTests(TestCase):
         response = self.client.get("/")
 
         self.assertContains(
-            response, "Aucune distribution n’est ouverte pour le moment."
+            response, "Aucune distribution n'est ouverte pour le moment."
         )
         self.assertNotContains(response, "Ancienne salle")
 
@@ -49,7 +49,7 @@ class HomePageTests(TestCase):
 
         self.assertContains(response, "10/12/2026 12:00")
         self.assertContains(response, "Lieu : TSP")
-        self.assertNotContains(response, "Aucune distribution n’est ouverte")
+        self.assertNotContains(response, "Aucune distribution n'est ouverte")
 
 
 class SeedDemoTests(TestCase):

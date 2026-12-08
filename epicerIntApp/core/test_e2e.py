@@ -101,7 +101,7 @@ class EndToEndTests(StaticLiveServerTestCase):
 
         self.goto("products")
         self.expect(self.page.get_by_role("heading", name="Pâtes")).to_be_visible()
-        self.expect(self.page.get_by_text("Disponible · 3 en stock")).to_be_visible()
+        self.expect(self.page.get_by_text("Disponible - 3 en stock")).to_be_visible()
         self.expect(
             self.page.get_by_role("link", name="Adhérer et créer un compte")
         ).to_be_visible()
@@ -306,7 +306,7 @@ class EndToEndTests(StaticLiveServerTestCase):
             ).to_be_visible()
 
         self.expect(
-            self.page.locator("article p").filter(has_text="Payée ·")
+            self.page.locator("article p").filter(has_text="Payée -")
         ).to_be_visible()
         order.refresh_from_db()
         product.refresh_from_db()
@@ -356,7 +356,7 @@ class EndToEndTests(StaticLiveServerTestCase):
             ).to_be_visible()
 
         self.expect(
-            self.page.locator("article p").filter(has_text="En attente de paiement ·")
+            self.page.locator("article p").filter(has_text="En attente de paiement -")
         ).to_be_visible()
         order.refresh_from_db()
         product.refresh_from_db()
@@ -411,7 +411,7 @@ class EndToEndTests(StaticLiveServerTestCase):
             ).to_be_visible()
 
         self.expect(
-            self.page.locator("article p").filter(has_text="Payée ·")
+            self.page.locator("article p").filter(has_text="Payée -")
         ).to_be_visible()
         order.refresh_from_db()
         product.refresh_from_db()
@@ -467,7 +467,7 @@ class EndToEndTests(StaticLiveServerTestCase):
             ).to_be_visible()
 
         self.expect(
-            self.page.locator("article p").filter(has_text="En attente de paiement ·")
+            self.page.locator("article p").filter(has_text="En attente de paiement -")
         ).to_be_visible()
         order.refresh_from_db()
         product.refresh_from_db()
@@ -553,7 +553,7 @@ class EndToEndTests(StaticLiveServerTestCase):
 
         self.goto("products")
         self.expect(
-            self.page.get_by_text("Disponible · 5 en stock").first
+            self.page.get_by_text("Disponible - 5 en stock").first
         ).to_be_visible()
 
     def test_admin_cannot_refund_a_failed_payment(self):
@@ -653,7 +653,7 @@ class EndToEndTests(StaticLiveServerTestCase):
             self.page.get_by_text("Votre commande a été annulée.")
         ).to_be_visible()
         self.expect(
-            self.page.locator("article p").filter(has_text="Annulée ·")
+            self.page.locator("article p").filter(has_text="Annulée -")
         ).to_be_visible()
         order.refresh_from_db()
         product.refresh_from_db()
