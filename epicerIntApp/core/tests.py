@@ -1,4 +1,6 @@
 from datetime import datetime
+from decimal import Decimal
+from tempfile import TemporaryDirectory
 
 from catalog.models import Category, Product
 from django.core.management import call_command
@@ -51,11 +53,23 @@ class HomePageTests(TestCase):
 
 
 class SeedDemoTests(TestCase):
+    def setUp(self):
+        self.media = TemporaryDirectory()
+        self.media_override = override_settings(MEDIA_ROOT=self.media.name)
+        self.media_override.enable()
+
+    def tearDown(self):
+        self.media_override.disable()
+        self.media.cleanup()
+
     def test_seed_demo_creates_catalogue_member_and_distribution(self):
         call_command("seed_demo")
 
         self.assertEqual(Category.objects.count(), 4)
         self.assertEqual(Product.objects.count(), len(PRODUCTS))
+        for product_data in PRODUCTS:
+            product = Product.objects.get(name=product_data["name"])
+            self.assertTrue(product.image.name.endswith(product_data["image"]))
         member = User.objects.get(email=DEMO_MEMBER_EMAIL)
         self.assertTrue(member.is_member)
         self.assertTrue(member.check_password("projetinfo1A"))
@@ -63,9 +77,17 @@ class SeedDemoTests(TestCase):
 
     def test_seed_demo_is_idempotent(self):
         call_command("seed_demo")
+        images = {
+            product.name: product.image.name for product in Product.objects.all()
+        }
+
         call_command("seed_demo")
 
         self.assertEqual(Product.objects.count(), len(PRODUCTS))
+        self.assertEqual(
+            {product.name: product.image.name for product in Product.objects.all()},
+            images,
+        )
         self.assertEqual(User.objects.filter(email=DEMO_MEMBER_EMAIL).count(), 1)
         self.assertEqual(Distribution.objects.filter(is_active=True).count(), 1)
 
@@ -76,7 +98,13 @@ class SeedDemoTests(TestCase):
 
         call_command("seed_demo")
 
-        self.assertEqual(Product.objects.filter(name="Riz").count(), 2)
+        rice = Product.objects.filter(name="Riz")
+        self.assertEqual(rice.count(), 2)
+        self.assertEqual(
+            set(rice.values_list("price", flat=True)),
+            {Decimal("1.00"), Decimal("3.00")},
+        )
+        self.assertTrue(all(product.image for product in rice))
 
 
 class NavigationTests(TestCase):
