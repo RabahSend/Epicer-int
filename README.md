@@ -70,11 +70,16 @@ docker compose --profile e2e run --rm --build e2e
 
 ## Modèle de données
 
-![Graphe des modèles](docs/models.png)
+Le modèle de données a évolué au cours du projet. Une première version du MCD a servi de point de départ à un travail itératif sur les entités, les cardinalités et les contraintes métier. Cette réflexion a abouti au modèle actuel, désormais aligné avec l’implémentation Django.
+
+[Consulter la première version du MCD - obsolète](docs/cahiers-de-labo/MCD_EpicerINT_outdated.png)
+
+### Modèle actuel
+
+![Graphe actuel des modèles](docs/models.png)
 
 Pour régénérer le graphe :
 
 ```bash
 docker compose exec web python manage.py graph_models users catalog orders notifications core --disable-abstract-fields --exclude-models AbstractUser,AbstractBaseUser,PermissionsMixin,Group,Permission -o /tmp/models.png
 docker compose cp web:/tmp/models.png docs/models.png
-```
