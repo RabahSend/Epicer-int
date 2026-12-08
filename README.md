@@ -23,7 +23,7 @@ Au premier démarrage, le conteneur génère les clés VAPID des notifications p
 
 ## Comptes par défaut
 
-Au démarrage, Docker crée le compte administrateur. Les données de démonstration (catégories, produits en stock, un cotisant déjà membre et une distribution active) ne sont chargées que si `SEED_DEMO=1`, déjà le cas dans `docker-compose.yml`. Pour un déploiement, laisser cette variable vide.
+Au démarrage, Docker crée le compte administrateur. Les données de démonstration (catégories, produits en stock, un cotisant déjà membre et une distribution active) ne sont chargées que si `SEED_DEMO=1`. C'est la valeur par défaut dans `docker-compose.yml` : si la variable est absente ou vide, elle reste à `1`. Pour un déploiement en production, la fixer explicitement à `0`.
 
 - **Admin :** `admin@epicerint.local` / `projetinfo1A`
 - **Cotisant :** `membre@epicerint.local` / `projetinfo1A`

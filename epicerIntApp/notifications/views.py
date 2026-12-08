@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -7,7 +8,7 @@ from django.views.decorators.http import require_POST
 from push_notifications.models import WebPushDevice
 
 from .models import Notification
-from django.conf import settings
+
 
 @login_required
 def notifications_page(request):
@@ -47,6 +48,7 @@ def subscribe_push(request):
     )
 
     return JsonResponse({"subscribed": True})
+
 
 @login_required
 @require_POST

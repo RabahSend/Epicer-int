@@ -2,17 +2,17 @@ import json
 import sys
 import threading
 
-from push_notifications.models import WebPushDevice
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.conf import settings
 from django.core.mail import EmailMessage
 from django.db import close_old_connections, connections, transaction
 from django.utils import timezone
-
 from notifications.models import Notification
 from orders.models import Order
+from push_notifications.models import WebPushDevice
 from users.models import User
+
 
 def send_in_app_notification(*, user, event, title, message):
     notification = Notification.objects.create(
@@ -52,6 +52,7 @@ def send_in_app_notification(*, user, event, title, message):
         device.send_message(payload)
 
     return notification
+
 
 def notify_product_added(product):
     """Prépare l'envoi lorsqu'un nouvel article actif est ajouté."""
@@ -181,6 +182,7 @@ def _deliver_product_update(product):
         )
 
     return email_notifications
+
 
 def send_distribution_reminder(distribution):
     """E-mail le rappel aux membres qui ont une commande non annulée."""

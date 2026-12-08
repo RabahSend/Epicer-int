@@ -2,22 +2,20 @@ import json
 from datetime import datetime
 from decimal import Decimal
 
+from catalog.models import Category, Product
+from catalog.services import import_products_from_json
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-
-from catalog.models import Category, Product
-from catalog.services import import_products_from_json
 from notifications.models import Notification
 from orders.models import Distribution, Order, Payment
 from orders.services import cancel_order, create_order_from_cart, refund_order_payment
 from users.models import User
 
+
 @override_settings(
-    CHANNEL_LAYERS={
-        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
-    }
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 )
 class EmailNotificationTests(TestCase):
     def setUp(self):
@@ -163,7 +161,9 @@ class EmailNotificationTests(TestCase):
         self.assertEqual(product.stock, 9)
         self.assertEqual(Notification.objects.count(), 5)
         self.assertEqual(
-            Notification.objects.filter(event=Notification.Event.PRODUCT_UPDATED).count(),
+            Notification.objects.filter(
+                event=Notification.Event.PRODUCT_UPDATED
+            ).count(),
             4,
         )
 
@@ -196,7 +196,9 @@ class EmailNotificationTests(TestCase):
         self.assertEqual(order.status, Order.Status.CANCELLED)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, [self.member.email])
-        self.assertEqual(mail.outbox[0].subject, f"Paiement remboursé : commande n°{order.pk}")
+        self.assertEqual(
+            mail.outbox[0].subject, f"Paiement remboursé : commande n°{order.pk}"
+        )
         self.assertIn("2.50 €", mail.outbox[0].body)
         refunded = Notification.objects.get()
         self.assertEqual(refunded.event, Notification.Event.PAYMENT_REFUNDED)
@@ -278,12 +280,16 @@ class EmailNotificationTests(TestCase):
         self.assertEqual(Notification.objects.count(), 0)
 
     def test_json_import_emails_for_a_real_change_only(self):
-        created = import_products_from_json(json.dumps([self.json_product(is_active=False)]))
+        created = import_products_from_json(
+            json.dumps([self.json_product(is_active=False)])
+        )
 
         self.assertEqual(created, {"created": 1, "updated": 0})
         self.assertEqual(len(mail.outbox), 0)
 
-        added = import_products_from_json(json.dumps([self.json_product(is_active=True)]))
+        added = import_products_from_json(
+            json.dumps([self.json_product(is_active=True)])
+        )
 
         self.assertEqual(added, {"created": 0, "updated": 1})
         self.assertEqual(Notification.objects.count(), 4)
@@ -292,7 +298,9 @@ class EmailNotificationTests(TestCase):
             Notification.Event.PRODUCT_UPDATED,
         )
 
-        same = import_products_from_json(json.dumps([self.json_product(is_active=True)]))
+        same = import_products_from_json(
+            json.dumps([self.json_product(is_active=True)])
+        )
 
         self.assertEqual(same, {"created": 0, "updated": 1})
         self.assertEqual(len(mail.outbox), 2)
@@ -432,21 +440,40 @@ class DistributionReminderTests(TestCase):
             sorted(message.to[0] for message in mail.outbox),
             ["membre@example.com", "retire@example.com"],
         )
-        self.assertTrue(all(message.subject == "Rappel de distribution" for message in mail.outbox))
+        self.assertTrue(
+            all(message.subject == "Rappel de distribution" for message in mail.outbox)
+        )
         self.assertIn("Début : 26/10/2026 10:00", mail.outbox[0].body)
         self.assertIn("Lieu : C206", mail.outbox[0].body)
         self.assertIn("Fin : 26/10/2026 12:00", mail.outbox[0].body)
         notifications = Notification.objects.order_by("user__email")
-        self.assertEqual(list(notifications.values_list("user__email", flat=True)), [
-            "membre@example.com",
-            "retire@example.com",
-        ])
-        self.assertTrue(all(notification.channel == Notification.Channel.EMAIL for notification in notifications))
-        self.assertTrue(all(notification.event == Notification.Event.DISTRIBUTION_REMINDER for notification in notifications))
-        self.assertTrue(all(notification.sent_at is not None for notification in notifications))
+        self.assertEqual(
+            list(notifications.values_list("user__email", flat=True)),
+            [
+                "membre@example.com",
+                "retire@example.com",
+            ],
+        )
+        self.assertTrue(
+            all(
+                notification.channel == Notification.Channel.EMAIL
+                for notification in notifications
+            )
+        )
+        self.assertTrue(
+            all(
+                notification.event == Notification.Event.DISTRIBUTION_REMINDER
+                for notification in notifications
+            )
+        )
+        self.assertTrue(
+            all(notification.sent_at is not None for notification in notifications)
+        )
 
     def test_reminder_without_a_live_order_sends_nothing(self):
-        Order.objects.filter(distribution=self.distribution).update(status=Order.Status.CANCELLED)
+        Order.objects.filter(distribution=self.distribution).update(
+            status=Order.Status.CANCELLED
+        )
         self.client.force_login(self.admin)
 
         response = self.client.post(
