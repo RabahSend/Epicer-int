@@ -10,7 +10,7 @@
       {% for order in orders %}
         <article>
           <h2>Commande n°{{ order.pk }}</h2>
-          <p>{{ order.get_status_display }} · {{ order.distribution }}</p>
+          <p>{{ order.get_status_display }} - {{ order.distribution }}</p>
           <p>{{ order.created_at|date:"d/m/Y H:i" }}</p>
           <ul>
             {% for item in order.items.all %}

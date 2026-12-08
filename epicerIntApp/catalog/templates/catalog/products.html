@@ -36,7 +36,7 @@
                   <p>{{ product.price }} €</p>
                   {% if product.description %}<p>{{ product.description }}</p>{% endif %}
                   {% if product.stock > 0 %}
-                    <p class="availability availability--in-stock">Disponible · {{ product.stock }} en stock</p>
+                    <p class="availability availability--in-stock">Disponible - {{ product.stock }} en stock</p>
                   {% else %}
                     <p class="availability">Indisponible</p>
                   {% endif %}

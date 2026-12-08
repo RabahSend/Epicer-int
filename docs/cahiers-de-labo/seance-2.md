@@ -9,15 +9,15 @@
 
 ## Objectifs de la séance
 
-Cette séance avait pour objectif de mieux comprendre les besoins de l’association Épicer’INT et de définir les principales fonctionnalités du futur site.
+Cette séance avait pour objectif de mieux comprendre les besoins de l'association Épicer'INT et de définir les principales fonctionnalités du futur site.
 
-Adel et Rabah ont rencontré les membres de l’association afin d’échanger sur son fonctionnement actuel, les difficultés rencontrées et les améliorations attendues.
+Adel et Rabah ont rencontré les membres de l'association afin d'échanger sur son fonctionnement actuel, les difficultés rencontrées et les améliorations attendues.
 
 ## Rencontre avec le client
 
-Cette rencontre leur a permis de mieux comprendre l’organisation des distributions alimentaires et les outils actuellement utilisés.
+Cette rencontre leur a permis de mieux comprendre l'organisation des distributions alimentaires et les outils actuellement utilisés.
 
-Certaines informations, notamment celles concernant les cotisants, sont encore gérées à l’aide d’un fichier Excel. L’objectif du projet est donc de centraliser ces informations dans une application web et de faciliter leur gestion.
+Certaines informations, notamment celles concernant les cotisants, sont encore gérées à l'aide d'un fichier Excel. L'objectif du projet est donc de centraliser ces informations dans une application web et de faciliter leur gestion.
 
 Le client a présenté plusieurs besoins :
 
@@ -43,7 +43,7 @@ Les besoins ont été regroupés en plusieurs parties :
 - système de notifications ;
 - tableau de bord administrateur.
 
-Une première priorité a également été définie pour chaque fonctionnalité. La gestion des comptes, l’authentification, les produits, les stocks, les commandes et le paiement ont été considérés comme prioritaires.
+Une première priorité a également été définie pour chaque fonctionnalité. La gestion des comptes, l'authentification, les produits, les stocks, les commandes et le paiement ont été considérés comme prioritaires.
 
 Les notifications et la récupération des commandes ont été placées dans un second niveau de priorité. Le tableau de bord administrateur reste une fonctionnalité optionnelle.
 
@@ -55,9 +55,9 @@ Certains éléments devront être précisés au cours du projet :
 - les informations nécessaires pour créer un compte ;
 - les règles exactes de gestion des stocks ;
 - le fonctionnement du paiement ;
-- l’organisation de la récupération des commandes ;
+- l'organisation de la récupération des commandes ;
 - les événements qui doivent déclencher une notification.
 
 ## Prochaines étapes
 
-Les prochaines étapes consisteront à préparer l’architecture du projet, à transformer les fonctionnalités du cahier des charges en issues et à organiser le travail sur GitHub.
+Les prochaines étapes consisteront à préparer l'architecture du projet, à transformer les fonctionnalités du cahier des charges en issues et à organiser le travail sur GitHub.

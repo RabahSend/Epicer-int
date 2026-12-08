@@ -52,7 +52,7 @@ docker compose --profile e2e run --rm --build e2e
 
 - Les visiteurs peuvent consulter les produits actifs et leur disponibilité.
 - L'inscription envoie un e-mail de confirmation. Tant que le lien n'est pas ouvert, la connexion est refusée. Créer un compte ne valide pas la cotisation et n'ouvre pas le panier.
-- Après cotisation auprès de l'association, un administrateur active le champ « cotisation active » du compte dans l'administration Django. Seuls les membres actifs peuvent ajouter des produits au panier, dans la limite du stock.
+- Après cotisation auprès de l'association, un administrateur active le champ "cotisation active" du compte dans l'administration Django. Seuls les membres actifs peuvent ajouter des produits au panier, dans la limite du stock.
 - Un membre actif commande depuis son panier, puis paie. Sans clés SumUp, le paiement se fait sur une page du site. Avec les clés, SumUp prend le relais.
 - Dans l'administration, une commande payée peut être marquée prête, puis récupérée.
 

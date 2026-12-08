@@ -55,39 +55,39 @@ def import_products_from_json(content):
 
             if not isinstance(name, str) or not name.strip():
                 raise ValidationError(
-                    f"Produit n° {index} : « name » doit être une chaîne non vide."
+                    f'Produit n° {index} : "name" doit être une chaîne non vide.'
                 )
             if not isinstance(category_name, str) or not category_name.strip():
                 raise ValidationError(
-                    f"Produit n° {index} : « category » doit être une chaîne non vide."
+                    f'Produit n° {index} : "category" doit être une chaîne non vide.'
                 )
             if not isinstance(description, str) or not description.strip():
                 raise ValidationError(
-                    f"Produit n° {index} : « description » doit être une chaîne non vide."
+                    f'Produit n° {index} : "description" doit être une chaîne non vide.'
                 )
             if isinstance(price_value, bool) or not isinstance(
                 price_value, (str, int, float)
             ):
                 raise ValidationError(
-                    f"Produit n° {index} : « price » doit être un nombre."
+                    f'Produit n° {index} : "price" doit être un nombre.'
                 )
             try:
                 price = Decimal(str(price_value))
             except InvalidOperation as error:
                 raise ValidationError(
-                    f"Produit n° {index} : « price » n’est pas un nombre valide."
+                    f'Produit n° {index} : "price" n\'est pas un nombre valide.'
                 ) from error
             if not price.is_finite():
                 raise ValidationError(
-                    f"Produit n° {index} : « price » doit être un nombre fini."
+                    f'Produit n° {index} : "price" doit être un nombre fini.'
                 )
             if isinstance(stock, bool) or not isinstance(stock, int) or stock < 0:
                 raise ValidationError(
-                    f"Produit n° {index} : « stock » doit être un entier positif ou nul."
+                    f'Produit n° {index} : "stock" doit être un entier positif ou nul.'
                 )
             if not isinstance(is_active, bool):
                 raise ValidationError(
-                    f"Produit n° {index} : « is_active » doit être un booléen."
+                    f'Produit n° {index} : "is_active" doit être un booléen.'
                 )
 
             category_name = category_name.strip()
@@ -107,7 +107,7 @@ def import_products_from_json(content):
             if matches.count() > 1:
                 raise ValidationError(
                     f"Produit n° {index} : plusieurs produits portent le nom "
-                    f"« {name} » dans la catégorie « {category.name} »."
+                    f'"{name}" dans la catégorie "{category.name}".'
                 )
 
             product = matches.first() or Product(category=category)
