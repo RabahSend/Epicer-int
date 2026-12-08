@@ -3,7 +3,12 @@ from decimal import Decimal
 from catalog.models import Product
 from django.db import transaction
 from django.utils import timezone
-from notifications.services import notify_order_cancelled, notify_order_refunded
+from notifications.services import (
+    notify_distribution_closed,
+    notify_distribution_opened,
+    notify_order_cancelled,
+    notify_order_refunded,
+)
 from orders.models import Distribution, Order, OrderItem, Payment
 
 
@@ -17,18 +22,25 @@ def mark_order_as_picked_up(order):
 
 
 def open_distribution(distribution):
+    was_active = distribution.is_active
     with transaction.atomic():
         Distribution.objects.exclude(pk=distribution.pk).filter(is_active=True).update(
             is_active=False
         )
         distribution.is_active = True
         distribution.save(update_fields=["is_active"])
+        if not was_active:
+            notify_distribution_opened(distribution)
     return distribution
 
 
 def close_distribution(distribution):
-    distribution.is_active = False
-    distribution.save(update_fields=["is_active"])
+    was_active = distribution.is_active
+    with transaction.atomic():
+        distribution.is_active = False
+        distribution.save(update_fields=["is_active"])
+        if was_active:
+            notify_distribution_closed(distribution)
     return distribution
 
 

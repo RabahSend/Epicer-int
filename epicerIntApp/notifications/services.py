@@ -184,25 +184,122 @@ def _deliver_product_update(product):
     return email_notifications
 
 
+def notify_distribution_opened(distribution):
+    """Prépare l'e-mail aux cotisants actifs lorsqu'une distribution est ouverte.
+
+    L'envoi part dans un thread une fois la transaction validée, pour que
+    la page revienne sans attendre les e-mails.
+    Les tests restent dans la requête afin de pouvoir vérifier les envois.
+    """
+    if distribution.pk is None:
+        return []
+
+    if "test" in sys.argv:
+        return _deliver_distribution_opened(distribution)
+
+    distribution_id = distribution.pk
+    transaction.on_commit(
+        lambda: threading.Thread(
+            target=_deliver_distribution_opened_by_id,
+            args=(distribution_id,),
+            name=f"notify-distribution-opened-{distribution_id}",
+            daemon=True,
+        ).start()
+    )
+    return []
+
+
+def _deliver_distribution_opened_by_id(distribution_id):
+    close_old_connections()
+    try:
+        from orders.models import Distribution
+
+        try:
+            distribution = Distribution.objects.get(pk=distribution_id)
+        except Distribution.DoesNotExist:
+            return
+        _deliver_distribution_opened(distribution)
+    finally:
+        connections.close_all()
+
+
+def _deliver_distribution_opened(distribution):
+    lines = [
+        "Une distribution Epicer'INT est ouverte. Vous pouvez passer commande.",
+        "",
+        *_distribution_lines(distribution),
+    ]
+    return _email_users(
+        members_with_active_subscription(),
+        Notification.Event.DISTRIBUTION_OPENED,
+        "Distribution ouverte",
+        "\n".join(lines),
+    )
+
+
+def notify_distribution_closed(distribution):
+    """Prépare l'e-mail aux cotisants actifs lorsqu'une distribution est fermée.
+
+    L'envoi part dans un thread une fois la transaction validée, pour que
+    la page revienne sans attendre les e-mails.
+    Les tests restent dans la requête afin de pouvoir vérifier les envois.
+    """
+    if distribution.pk is None:
+        return []
+
+    if "test" in sys.argv:
+        return _deliver_distribution_closed(distribution)
+
+    distribution_id = distribution.pk
+    transaction.on_commit(
+        lambda: threading.Thread(
+            target=_deliver_distribution_closed_by_id,
+            args=(distribution_id,),
+            name=f"notify-distribution-closed-{distribution_id}",
+            daemon=True,
+        ).start()
+    )
+    return []
+
+
+def _deliver_distribution_closed_by_id(distribution_id):
+    close_old_connections()
+    try:
+        from orders.models import Distribution
+
+        try:
+            distribution = Distribution.objects.get(pk=distribution_id)
+        except Distribution.DoesNotExist:
+            return
+        _deliver_distribution_closed(distribution)
+    finally:
+        connections.close_all()
+
+
+def _deliver_distribution_closed(distribution):
+    lines = [
+        "Une distribution Epicer'INT est fermée. "
+        "Il n'est plus possible de commander pour cette distribution.",
+        "",
+        *_distribution_lines(distribution),
+    ]
+    return _email_users(
+        members_with_active_subscription(),
+        Notification.Event.DISTRIBUTION_CLOSED,
+        "Distribution fermée",
+        "\n".join(lines),
+    )
+
+
 def send_distribution_reminder(distribution):
     """E-mail le rappel aux membres qui ont une commande non annulée."""
-    when = timezone.localtime(distribution.starts_at).strftime("%d/%m/%Y %H:%M")
-    location = distribution.location.strip() if distribution.location else "non précisé"
     lines = [
         "Rappel : une distribution Epicer'INT est prévue.",
         "",
-        f"Début : {when}",
-        f"Lieu : {location}",
+        *_distribution_lines(distribution),
+        "",
+        "Vous avez une commande non annulée pour cette distribution.",
     ]
-    if distribution.ends_at:
-        end = timezone.localtime(distribution.ends_at).strftime("%d/%m/%Y %H:%M")
-        lines.append(f"Fin : {end}")
-    lines.extend(
-        [
-            "",
-            "Vous avez une commande non annulée pour cette distribution.",
-        ]
-    )
     return _email_users(
         distribution_reminder_recipients(distribution),
         Notification.Event.DISTRIBUTION_REMINDER,
@@ -265,6 +362,19 @@ def _order_message(intro, order, amount=None):
     if amount is not None:
         lines.append(f"Montant : {amount:.2f} €")
     return "\n".join(lines)
+
+
+def _distribution_lines(distribution):
+    when = timezone.localtime(distribution.starts_at).strftime("%d/%m/%Y %H:%M")
+    location = distribution.location.strip() if distribution.location else "non précisé"
+    lines = [
+        f"Début : {when}",
+        f"Lieu : {location}",
+    ]
+    if distribution.ends_at:
+        end = timezone.localtime(distribution.ends_at).strftime("%d/%m/%Y %H:%M")
+        lines.append(f"Fin : {end}")
+    return lines
 
 
 def _product_message(intro, product):
