@@ -2,7 +2,7 @@ from django.db import models
 
 
 class Category(models.Model):
-    """Product category offered at distributions."""
+    """Catégorie de produits proposée lors des distributions."""
 
     name = models.CharField(max_length=100, unique=True)
 
@@ -16,7 +16,7 @@ class Category(models.Model):
 
 
 class Product(models.Model):
-    """Product offered at Epicer'INT distributions."""
+    """Produit proposé lors des distributions d'Épicer'INT."""
 
     name = models.CharField(max_length=200)
     category = models.ForeignKey(

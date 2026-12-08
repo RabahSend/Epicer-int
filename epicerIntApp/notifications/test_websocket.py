@@ -3,7 +3,6 @@ from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import AnonymousUser
 from django.test import SimpleTestCase, TestCase, override_settings
-
 from users.models import User
 
 from .consumers import NotificationConsumer
@@ -12,9 +11,7 @@ from .services import send_in_app_notification
 
 
 @override_settings(
-    CHANNEL_LAYERS={
-        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
-    }
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 )
 class NotificationConsumerTests(SimpleTestCase):
     async def test_connected_user_can_open_websocket(self):
@@ -73,9 +70,7 @@ class NotificationConsumerTests(SimpleTestCase):
 
 
 @override_settings(
-    CHANNEL_LAYERS={
-        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
-    }
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 )
 class NotificationServiceTests(TestCase):
     def setUp(self):

@@ -1,14 +1,12 @@
-from django.contrib import admin
-from django.contrib import messages
+from catalog.models import Category, Product
+from catalog.services import import_products_from_json
+from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.translation import gettext as _
-
-from catalog.models import Category, Product
-from catalog.services import import_products_from_json
 from notifications.services import notify_product_added, notify_product_updated
 
 
@@ -57,7 +55,9 @@ class ProductAdmin(admin.ModelAdmin):
         ]
 
     def import_json_view(self, request):
-        if not self.has_add_permission(request) or not self.has_change_permission(request):
+        if not self.has_add_permission(request) or not self.has_change_permission(
+            request
+        ):
             raise PermissionDenied
         if request.method not in ("GET", "POST"):
             return HttpResponseNotAllowed(["GET", "POST"])
@@ -89,7 +89,9 @@ class ProductAdmin(admin.ModelAdmin):
                 else:
                     messages.success(
                         request,
-                        _("%(created)s produit(s) créé(s), %(updated)s produit(s) mis à jour.")
+                        _(
+                            "%(created)s produit(s) créé(s), %(updated)s produit(s) mis à jour."
+                        )
                         % result,
                     )
                     return redirect(

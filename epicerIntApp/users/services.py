@@ -2,7 +2,6 @@ from django.conf import settings
 from django.core.mail import EmailMessage
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.urls import reverse
-
 from users.models import User
 
 SIGNUP_SALT = "users.signup-confirmation"
@@ -33,7 +32,9 @@ def send_signup_confirmation(request, user):
 
 def confirm_signup(token):
     try:
-        user_id = TimestampSigner(salt=SIGNUP_SALT).unsign(token, max_age=SIGNUP_MAX_AGE)
+        user_id = TimestampSigner(salt=SIGNUP_SALT).unsign(
+            token, max_age=SIGNUP_MAX_AGE
+        )
     except (BadSignature, SignatureExpired):
         return None
     user = User.objects.filter(pk=user_id).first()

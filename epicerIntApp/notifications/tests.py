@@ -2,22 +2,20 @@ import json
 from datetime import datetime
 from decimal import Decimal
 
+from catalog.models import Category, Product
+from catalog.services import import_products_from_json
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-
-from catalog.models import Category, Product
-from catalog.services import import_products_from_json
 from notifications.models import Notification
 from orders.models import Distribution, Order, Payment
 from orders.services import cancel_order, create_order_from_cart, refund_order_payment
 from users.models import User
 
+
 @override_settings(
-    CHANNEL_LAYERS={
-        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
-    }
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 )
 class EmailNotificationTests(TestCase):
     def setUp(self):
@@ -163,7 +161,9 @@ class EmailNotificationTests(TestCase):
         self.assertEqual(product.stock, 9)
         self.assertEqual(Notification.objects.count(), 5)
         self.assertEqual(
-            Notification.objects.filter(event=Notification.Event.PRODUCT_UPDATED).count(),
+            Notification.objects.filter(
+                event=Notification.Event.PRODUCT_UPDATED
+            ).count(),
             4,
         )
 
@@ -196,7 +196,9 @@ class EmailNotificationTests(TestCase):
         self.assertEqual(order.status, Order.Status.CANCELLED)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, [self.member.email])
-        self.assertEqual(mail.outbox[0].subject, f"Paiement remboursé : commande n°{order.pk}")
+        self.assertEqual(
+            mail.outbox[0].subject, f"Paiement remboursé : commande n°{order.pk}"
+        )
         self.assertIn("2.50 €", mail.outbox[0].body)
         refunded = Notification.objects.get()
         self.assertEqual(refunded.event, Notification.Event.PAYMENT_REFUNDED)
@@ -278,12 +280,16 @@ class EmailNotificationTests(TestCase):
         self.assertEqual(Notification.objects.count(), 0)
 
     def test_json_import_emails_for_a_real_change_only(self):
-        created = import_products_from_json(json.dumps([self.json_product(is_active=False)]))
+        created = import_products_from_json(
+            json.dumps([self.json_product(is_active=False)])
+        )
 
         self.assertEqual(created, {"created": 1, "updated": 0})
         self.assertEqual(len(mail.outbox), 0)
 
-        added = import_products_from_json(json.dumps([self.json_product(is_active=True)]))
+        added = import_products_from_json(
+            json.dumps([self.json_product(is_active=True)])
+        )
 
         self.assertEqual(added, {"created": 0, "updated": 1})
         self.assertEqual(Notification.objects.count(), 4)
@@ -292,7 +298,9 @@ class EmailNotificationTests(TestCase):
             Notification.Event.PRODUCT_UPDATED,
         )
 
-        same = import_products_from_json(json.dumps([self.json_product(is_active=True)]))
+        same = import_products_from_json(
+            json.dumps([self.json_product(is_active=True)])
+        )
 
         self.assertEqual(same, {"created": 0, "updated": 1})
         self.assertEqual(len(mail.outbox), 2)
@@ -432,21 +440,40 @@ class DistributionReminderTests(TestCase):
             sorted(message.to[0] for message in mail.outbox),
             ["membre@example.com", "retire@example.com"],
         )
-        self.assertTrue(all(message.subject == "Rappel de distribution" for message in mail.outbox))
+        self.assertTrue(
+            all(message.subject == "Rappel de distribution" for message in mail.outbox)
+        )
         self.assertIn("Début : 26/10/2026 10:00", mail.outbox[0].body)
         self.assertIn("Lieu : C206", mail.outbox[0].body)
         self.assertIn("Fin : 26/10/2026 12:00", mail.outbox[0].body)
         notifications = Notification.objects.order_by("user__email")
-        self.assertEqual(list(notifications.values_list("user__email", flat=True)), [
-            "membre@example.com",
-            "retire@example.com",
-        ])
-        self.assertTrue(all(notification.channel == Notification.Channel.EMAIL for notification in notifications))
-        self.assertTrue(all(notification.event == Notification.Event.DISTRIBUTION_REMINDER for notification in notifications))
-        self.assertTrue(all(notification.sent_at is not None for notification in notifications))
+        self.assertEqual(
+            list(notifications.values_list("user__email", flat=True)),
+            [
+                "membre@example.com",
+                "retire@example.com",
+            ],
+        )
+        self.assertTrue(
+            all(
+                notification.channel == Notification.Channel.EMAIL
+                for notification in notifications
+            )
+        )
+        self.assertTrue(
+            all(
+                notification.event == Notification.Event.DISTRIBUTION_REMINDER
+                for notification in notifications
+            )
+        )
+        self.assertTrue(
+            all(notification.sent_at is not None for notification in notifications)
+        )
 
     def test_reminder_without_a_live_order_sends_nothing(self):
-        Order.objects.filter(distribution=self.distribution).update(status=Order.Status.CANCELLED)
+        Order.objects.filter(distribution=self.distribution).update(
+            status=Order.Status.CANCELLED
+        )
         self.client.force_login(self.admin)
 
         response = self.client.post(
@@ -469,6 +496,184 @@ class DistributionReminderTests(TestCase):
         self.assertRedirects(response, reverse("home"))
         self.assertContains(response, "Cette page est réservée aux administrateurs.")
         self.assertEqual(len(mail.outbox), 0)
+
+    def aware(self, year, month, day, hour, minute):
+        return timezone.make_aware(
+            datetime(year, month, day, hour, minute),
+            timezone.get_current_timezone(),
+        )
+
+
+class DistributionOpenCloseEmailTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            email="admin@example.com",
+            password="secure-test-password",
+            is_staff=True,
+        )
+        self.member = User.objects.create_user(
+            email="membre@example.com",
+            password="secure-test-password",
+            is_member=True,
+        )
+        self.other_member = User.objects.create_user(
+            email="autre@example.com",
+            password="secure-test-password",
+            is_member=True,
+        )
+        self.visitor = User.objects.create_user(
+            email="visiteur@example.com",
+            password="secure-test-password",
+            is_member=False,
+        )
+        self.distribution = Distribution.objects.create(
+            starts_at=self.aware(2026, 10, 26, 10, 0),
+            ends_at=self.aware(2026, 10, 26, 12, 0),
+            location="C206",
+            is_active=False,
+        )
+
+    def test_opening_emails_active_members(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("distribution_open", args=[self.distribution.pk]),
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("distributions"))
+        self.assertContains(response, "La distribution est ouverte.")
+        self.assertEqual(
+            sorted(message.to[0] for message in mail.outbox),
+            ["autre@example.com", "membre@example.com"],
+        )
+        self.assertTrue(
+            all(message.subject == "Distribution ouverte" for message in mail.outbox)
+        )
+        self.assertIn("Vous pouvez passer commande.", mail.outbox[0].body)
+        self.assertIn("Début : 26/10/2026 10:00", mail.outbox[0].body)
+        self.assertIn("Lieu : C206", mail.outbox[0].body)
+        self.assertIn("Fin : 26/10/2026 12:00", mail.outbox[0].body)
+        notifications = Notification.objects.order_by("user__email")
+        self.assertEqual(
+            list(notifications.values_list("user__email", flat=True)),
+            ["autre@example.com", "membre@example.com"],
+        )
+        self.assertTrue(
+            all(
+                notification.event == Notification.Event.DISTRIBUTION_OPENED
+                and notification.channel == Notification.Channel.EMAIL
+                and notification.sent_at is not None
+                for notification in notifications
+            )
+        )
+
+    def test_opening_does_not_email_the_distribution_closed_as_a_side_effect(self):
+        previous = Distribution.objects.create(
+            starts_at=self.aware(2026, 10, 20, 10, 0),
+            location="A101",
+            is_active=True,
+        )
+        self.client.force_login(self.admin)
+
+        self.client.post(reverse("distribution_open", args=[self.distribution.pk]))
+
+        previous.refresh_from_db()
+        self.assertFalse(previous.is_active)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertTrue(
+            all(message.subject == "Distribution ouverte" for message in mail.outbox)
+        )
+        self.assertNotIn("A101", mail.outbox[0].body)
+
+    def test_opening_an_open_distribution_does_not_send_again(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse("distribution_open", args=[self.distribution.pk]))
+        mail.outbox.clear()
+        Notification.objects.all().delete()
+
+        self.client.post(reverse("distribution_open", args=[self.distribution.pk]))
+
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(Notification.objects.count(), 0)
+
+    def test_closing_emails_active_members(self):
+        self.distribution.is_active = True
+        self.distribution.save(update_fields=["is_active"])
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("distribution_close", args=[self.distribution.pk]),
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("distributions"))
+        self.assertContains(response, "La distribution est fermée.")
+        self.assertEqual(
+            sorted(message.to[0] for message in mail.outbox),
+            ["autre@example.com", "membre@example.com"],
+        )
+        self.assertTrue(
+            all(message.subject == "Distribution fermée" for message in mail.outbox)
+        )
+        self.assertIn("Il n'est plus possible de commander", mail.outbox[0].body)
+        self.assertIn("Début : 26/10/2026 10:00", mail.outbox[0].body)
+        self.assertIn("Lieu : C206", mail.outbox[0].body)
+        self.assertIn("Fin : 26/10/2026 12:00", mail.outbox[0].body)
+        notifications = Notification.objects.all()
+        self.assertEqual(notifications.count(), 2)
+        self.assertTrue(
+            all(
+                notification.event == Notification.Event.DISTRIBUTION_CLOSED
+                and notification.channel == Notification.Channel.EMAIL
+                and notification.sent_at is not None
+                for notification in notifications
+            )
+        )
+
+    def test_closing_a_closed_distribution_does_not_send(self):
+        self.client.force_login(self.admin)
+
+        self.client.post(reverse("distribution_close", args=[self.distribution.pk]))
+
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(Notification.objects.count(), 0)
+
+    def test_opening_without_an_end_omits_the_end(self):
+        self.distribution.ends_at = None
+        self.distribution.location = ""
+        self.distribution.save(update_fields=["ends_at", "location"])
+        self.client.force_login(self.admin)
+
+        self.client.post(reverse("distribution_open", args=[self.distribution.pk]))
+
+        self.assertNotIn("Fin :", mail.outbox[0].body)
+        self.assertIn("Lieu : non précisé", mail.outbox[0].body)
+
+    def test_member_cannot_open_or_close(self):
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            reverse("distribution_open", args=[self.distribution.pk]),
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("home"))
+        self.assertEqual(len(mail.outbox), 0)
+        self.distribution.refresh_from_db()
+        self.assertFalse(self.distribution.is_active)
+
+        self.distribution.is_active = True
+        self.distribution.save(update_fields=["is_active"])
+        response = self.client.post(
+            reverse("distribution_close", args=[self.distribution.pk]),
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("home"))
+        self.assertEqual(len(mail.outbox), 0)
+        self.distribution.refresh_from_db()
+        self.assertTrue(self.distribution.is_active)
 
     def aware(self, year, month, day, hour, minute):
         return timezone.make_aware(

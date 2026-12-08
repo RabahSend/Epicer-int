@@ -3,11 +3,13 @@ from django.db import models
 
 
 class Notification(models.Model):
-    """Notification sent to a member."""
+    """Notification envoyée à un cotisant."""
 
     class Event(models.TextChoices):
         PRODUCT_ADDED = "product_added", "Nouvel article"
         PRODUCT_UPDATED = "product_updated", "Article modifié"
+        DISTRIBUTION_OPENED = "distribution_opened", "Distribution ouverte"
+        DISTRIBUTION_CLOSED = "distribution_closed", "Distribution fermée"
         DISTRIBUTION_REMINDER = "distribution_reminder", "Rappel de distribution"
         ORDER_CANCELLED = "order_cancelled", "Commande annulée"
         PAYMENT_REFUNDED = "payment_refunded", "Paiement remboursé"

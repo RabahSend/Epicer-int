@@ -6,7 +6,6 @@ from .views import (
     unsubscribe_push,
 )
 
-
 urlpatterns = [
     path("", notifications_page, name="notifications"),
     path("push/subscribe/", subscribe_push, name="subscribe-push"),

@@ -4,7 +4,6 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from push_notifications.models import WebPushDevice
-
 from users.models import User
 
 from .models import Notification
@@ -26,6 +25,7 @@ class PushSubscriptionTests(TestCase):
                 "auth": "auth-key",
             },
         }
+
     @override_settings(
         CHANNEL_LAYERS={
             "default": {

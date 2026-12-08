@@ -1,10 +1,14 @@
 from datetime import timedelta
+from pathlib import Path
 
 from catalog.models import Category, Product
+from django.core.files import File
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 from orders.models import Distribution
 from users.models import User
+
+SEED_IMAGES_DIR = Path(__file__).resolve().parent.parent.parent / "seed_images"
 
 DEMO_MEMBER_EMAIL = "membre@epicerint.local"
 DEMO_MEMBER_PASSWORD = "projetinfo1A"
@@ -17,14 +21,62 @@ CATEGORIES = (
 )
 
 PRODUCTS = (
-    {"name": "Riz", "category": "Féculents", "price": "2.50", "stock": 20},
-    {"name": "Pâtes", "category": "Féculents", "price": "1.80", "stock": 15},
-    {"name": "Pommes", "category": "Fruits et légumes", "price": "1.50", "stock": 30},
-    {"name": "Carottes", "category": "Fruits et légumes", "price": "1.20", "stock": 25},
-    {"name": "Tomates pelées", "category": "Conserves", "price": "1.10", "stock": 18},
-    {"name": "Thon", "category": "Conserves", "price": "2.00", "stock": 12},
-    {"name": "Biscuits", "category": "Produits sucrés", "price": "1.40", "stock": 10},
-    {"name": "Chocolat", "category": "Produits sucrés", "price": "2.30", "stock": 8},
+    {
+        "name": "Riz",
+        "category": "Féculents",
+        "price": "2.50",
+        "stock": 20,
+        "image": "riz.jpg",
+    },
+    {
+        "name": "Pâtes",
+        "category": "Féculents",
+        "price": "1.80",
+        "stock": 15,
+        "image": "pates.jpg",
+    },
+    {
+        "name": "Pommes",
+        "category": "Fruits et légumes",
+        "price": "1.50",
+        "stock": 30,
+        "image": "pommes.jpg",
+    },
+    {
+        "name": "Carottes",
+        "category": "Fruits et légumes",
+        "price": "1.20",
+        "stock": 25,
+        "image": "carottes.png",
+    },
+    {
+        "name": "Tomates pelées",
+        "category": "Conserves",
+        "price": "1.10",
+        "stock": 18,
+        "image": "tomates.jpg",
+    },
+    {
+        "name": "Thon",
+        "category": "Conserves",
+        "price": "2.00",
+        "stock": 12,
+        "image": "thon.jpg",
+    },
+    {
+        "name": "Biscuits",
+        "category": "Produits sucrés",
+        "price": "1.40",
+        "stock": 10,
+        "image": "biscuits.jpg",
+    },
+    {
+        "name": "Chocolat",
+        "category": "Produits sucrés",
+        "price": "2.30",
+        "stock": 8,
+        "image": "chocolats.jpg",
+    },
 )
 
 
@@ -39,16 +91,20 @@ class Command(BaseCommand):
 
         categories = {category.name: category for category in Category.objects.all()}
         for product_data in PRODUCTS:
-            if Product.objects.filter(name=product_data["name"]).exists():
+            existing = Product.objects.filter(name=product_data["name"])
+            if existing.exists():
                 self.stdout.write(f"Produit {product_data['name']} déjà présent.")
+                for product in existing:
+                    assign_seed_image(product, product_data["image"])
                 continue
-            Product.objects.create(
+            product = Product.objects.create(
                 name=product_data["name"],
                 category=categories[product_data["category"]],
                 price=product_data["price"],
                 stock=product_data["stock"],
                 is_active=True,
             )
+            assign_seed_image(product, product_data["image"])
             self.stdout.write(f"Produit créé : {product_data['name']}")
 
         if User.objects.filter(email=DEMO_MEMBER_EMAIL).exists():
@@ -75,3 +131,11 @@ class Command(BaseCommand):
             is_active=True,
         )
         self.stdout.write("Distribution de démonstration créée.")
+
+
+def assign_seed_image(product, filename):
+    if product.image:
+        return
+    path = SEED_IMAGES_DIR / filename
+    with path.open("rb") as image_file:
+        product.image.save(path.name, File(image_file), save=True)

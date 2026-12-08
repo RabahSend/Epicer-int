@@ -9,7 +9,6 @@ from channels.testing import ChannelsLiveServerTestCase, live
 from django.db.backends.base.creation import TEST_DATABASE_PREFIX
 from django.test import tag
 from django.urls import reverse
-
 from users.models import User
 
 
@@ -70,9 +69,7 @@ class NotificationEndToEndTests(ChannelsLiveServerTestCase):
             lambda socket: socket.url.endswith("/ws/notifications/")
         ):
             self.page.get_by_role("button", name="Se connecter").click()
-        self.expect(
-            self.page.get_by_role("button", name="Déconnexion")
-        ).to_be_visible()
+        self.expect(self.page.get_by_role("button", name="Déconnexion")).to_be_visible()
 
         expected = "Article modifié : Le riz est de nouveau disponible."
         toast = self.page.get_by_text(expected).first
