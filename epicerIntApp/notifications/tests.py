@@ -43,13 +43,33 @@ class EmailNotificationTests(TestCase):
         )
         self.client.force_login(self.admin)
 
-    def test_admin_add_of_an_active_product_does_not_email(self):
-        response = self.client.post(reverse("admin:catalog_product_add"), self.product_form())
+    def test_admin_add_of_an_active_product_notifies_active_members(self):
+        response = self.client.post(
+            reverse("admin:catalog_product_add"),
+            self.product_form(),
+        )
 
         self.assertRedirects(response, reverse("admin:catalog_product_changelist"))
         self.assertTrue(Product.objects.get(name="Riz").is_active)
-        self.assertEqual(len(mail.outbox), 0)
-        self.assertEqual(Notification.objects.count(), 0)
+
+        notifications = Notification.objects.all()
+
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(notifications.count(), 4)
+        self.assertEqual(
+            notifications.filter(channel=Notification.Channel.EMAIL).count(),
+            2,
+        )
+        self.assertEqual(
+            notifications.filter(channel=Notification.Channel.IN_APP).count(),
+            2,
+        )
+        self.assertEqual(
+            notifications.filter(event=Notification.Event.PRODUCT_ADDED).count(),
+            4,
+        )
+        self.assertEqual(mail.outbox[0].subject, "Nouvel article : Riz")
+        self.assertIn("Un nouvel article est disponible", mail.outbox[0].body)
 
     def test_admin_add_of_an_inactive_product_does_not_email(self):
         form = self.product_form()
@@ -282,8 +302,13 @@ class EmailNotificationTests(TestCase):
         )
 
         self.assertEqual(imported, {"created": 1, "updated": 0})
-        self.assertEqual(Notification.objects.filter(event=Notification.Event.PRODUCT_ADDED).count(), 0)
-        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(
+            Notification.objects.filter(
+                event=Notification.Event.PRODUCT_ADDED,
+            ).count(),
+            4,
+        )
+        self.assertEqual(len(mail.outbox), 4)
 
     def product_form(self, **overrides):
         data = {

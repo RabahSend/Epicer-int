@@ -53,6 +53,69 @@ def send_in_app_notification(*, user, event, title, message):
 
     return notification
 
+def notify_product_added(product):
+    """Prépare l'envoi lorsqu'un nouvel article actif est ajouté."""
+    if not product.is_active or product.pk is None:
+        return []
+
+    if "test" in sys.argv:
+        return _deliver_product_added(product)
+
+    product_id = product.pk
+    transaction.on_commit(
+        lambda: threading.Thread(
+            target=_deliver_product_added_by_id,
+            args=(product_id,),
+            name=f"notify-new-product-{product_id}",
+            daemon=True,
+        ).start()
+    )
+    return []
+
+
+def _deliver_product_added_by_id(product_id):
+    close_old_connections()
+    try:
+        from catalog.models import Product
+
+        try:
+            product = Product.objects.select_related("category").get(pk=product_id)
+        except Product.DoesNotExist:
+            return
+
+        if product.is_active:
+            _deliver_product_added(product)
+    finally:
+        connections.close_all()
+
+
+def _deliver_product_added(product):
+    users = list(members_with_active_subscription())
+    event = Notification.Event.PRODUCT_ADDED
+    title = _clip(f"Nouvel article : {product.name}")
+    message = _product_message(
+        "Un nouvel article est disponible dans le catalogue Epicer'INT.",
+        product,
+    )
+
+    email_notifications = _email_users(
+        users,
+        event,
+        title,
+        message,
+    )
+
+    for user in users:
+        send_in_app_notification(
+            user=user,
+            event=event,
+            title=title,
+            message=message,
+        )
+
+    return email_notifications
+
+
 def notify_product_updated(product):
     """Prépare l'envoi aux cotisants actifs après l'enregistrement du produit.
 
