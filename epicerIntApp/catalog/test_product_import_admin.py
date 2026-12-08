@@ -69,7 +69,7 @@ class ProductJsonImportAdminTests(TestCase):
             },
         )
 
-        self.assertContains(response, "Le fichier doit avoir l'extension .json.")
+        self.assertContains(response, "Le fichier doit avoir l&#x27;extension .json.")
         self.assertEqual(Product.objects.count(), 0)
 
     def test_non_staff_user_cannot_access_import_page(self):
