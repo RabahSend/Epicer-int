@@ -9,7 +9,7 @@ from django.utils.translation import gettext as _
 
 from catalog.models import Category, Product
 from catalog.services import import_products_from_json
-from notifications.services import notify_product_updated
+from notifications.services import notify_product_added, notify_product_updated
 
 
 @admin.register(Category)
@@ -28,8 +28,14 @@ class ProductAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
-        if change and obj.is_active and form.changed_data:
+
+        if not obj.is_active:
+            return
+
+        if change and form.changed_data:
             notify_product_updated(obj)
+        elif not change:
+            notify_product_added(obj)
 
     def changelist_view(self, request, extra_context=None):
         extra_context = {

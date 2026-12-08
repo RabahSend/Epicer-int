@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from notifications.services import notify_product_updated
+from notifications.services import notify_product_added, notify_product_updated
 
 from .models import Category, Product
 
@@ -23,7 +23,8 @@ def import_products_from_json(content):
 
     created = 0
     updated = 0
-    pending_notifications = []
+    pending_add_notifications = []
+    pending_update_notifications = []
 
     with transaction.atomic():
         for index, record in enumerate(records, start=1):
@@ -108,11 +109,16 @@ def import_products_from_json(content):
                     product.is_active
                     and _product_notification_values(product) != previous_values
                 ):
-                    pending_notifications.append(product.pk)
+                    pending_update_notifications.append(product.pk)
             else:
                 created += 1
+                if product.is_active:
+                    pending_add_notifications.append(product.pk)
 
-    for product_id in pending_notifications:
+    for product_id in pending_add_notifications:
+        notify_product_added(Product.objects.get(pk=product_id))
+
+    for product_id in pending_update_notifications:
         notify_product_updated(Product.objects.get(pk=product_id))
 
     return {"created": created, "updated": updated}
