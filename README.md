@@ -72,7 +72,7 @@ docker compose --profile e2e run --rm --build e2e
 
 Le modèle de données a évolué au cours du projet. Une première version du MCD a servi de point de départ à un travail itératif sur les entités, les cardinalités et les contraintes métier. Cette réflexion a abouti au modèle actuel, désormais aligné avec l’implémentation Django.
 
-[Consulter la première version du MCD - obsolète](docs/cahiers-de-labo/MCD_EpicerINT_outdated.png)
+[Consulter la première version du MCD - obsolète](docs/MCD_EpicerINT_outdated.png)
 
 ### Modèle actuel
 
